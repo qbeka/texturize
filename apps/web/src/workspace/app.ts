@@ -472,11 +472,29 @@ export class Workspace implements TuneHost {
       else if (e.key === 'End') this.scrub(STEPS, true);
       else if (e.key === '[' || e.key === ']') { this.sel = e.key === '[' ? 1 : 0; this.picked = true; this.dirty = true; }
       else if (e.key === 'Escape' && this.picked) { this.picked = false; this.dirty = true; }
-      else if (e.key === 'Escape') { this.tune.open(true); }
+      else if (e.key === '?') this.toggleKeys();
+      else if (e.key === 'Escape') { if (!this.toggleKeys(false)) this.tune.open(true); }
     });
   }
 
   /** Arrow keys on the artboard move the selected lens; with Shift they move the face inside it. */
+  /** The shortcuts card; returns whether it was open. */
+  private toggleKeys(show?: boolean): boolean {
+    const open = this.ws.querySelector('.keys');
+    open?.remove();
+    if (show === false || (open && show === undefined)) return !!open;
+    const keys: [string, string][] = [
+      ['Play or pause the build', 'Space'], ['Step through it', '← →'], ['Start or end', 'Home End'],
+      ['Pick a lens', '[ ]'], ['Move it', 'Arrows'], ['Move the face in it', '⇧ Arrows'],
+      ['Open a photo', '⌘O'], ['Save the PNG', '⌘S'], ['Undo, redo', '⌘Z ⇧⌘Z'],
+    ];
+    const card = h('div', { class: 'card keys', role: 'dialog', 'aria-label': 'Shortcuts' },
+      ...keys.map(([a, k]) => h('div', { class: 'it' }, a, h('kbd', {}, k))));
+    card.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.ws.append(card);
+    return !!open;
+  }
+
   /** The artboard was reached with the keyboard, not a click. */
   private keyFocus() { return document.activeElement === this.canvas && this.viaKeys; }
 

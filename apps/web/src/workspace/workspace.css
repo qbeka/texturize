@@ -100,6 +100,8 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .handle { pointer-events: auto; position: absolute; border-radius: 50%; }
 .handle:focus-visible { outline: 1.5px solid var(--select); outline-offset: 2px; }
 .facepin { width: 13px; height: 13px; margin: -7px 0 0 -7px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--select), 0 1px 3px rgba(0,0,0,0.5); background: rgba(61, 139, 255, 0.35); cursor: move; pointer-events: auto; }
+.keys { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 9; min-width: 280px; padding: 6px; }
+.keys .it { height: 28px; }
 .dropzone { position: absolute; inset: 10px; border: 1.5px dashed var(--guide); border-radius: 10px; z-index: 8; display: grid; place-items: center; color: #fff; font-weight: 500; background: rgba(30, 30, 30, 0.72); opacity: 0; pointer-events: none; transition: opacity 140ms; }
 .dropzone.on { opacity: 1; }
 

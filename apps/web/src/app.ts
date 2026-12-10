@@ -894,7 +894,7 @@ export class App {
     document.querySelector('.sheet-bg')?.remove();
     const keys: [string, string][] = [
       ['Open image', '⌘O'], ['Export', '⌘E'], ['Download PNG', '⌘S'], ['Copy preset', '⌘C'],
-      ['Preset 1 to 9', '1 – 9'], ['Next / previous', '← →'], ['Library / Layers / Export', 'G L E'], ['Compare', 'C'],
+      ['First nine looks', '1 to 9'], ['Next / previous', '← →'], ['Library / Layers / Export', 'G L E'], ['Compare', 'C'],
       ['Hold for original', 'Space'], ['New seed', 'R'], ['Add layer', 'A'], ['Select layer', '[ ]'],
       ['Hide layer', 'H'], ['Move layer', '⌥↑ ⌥↓'], ['Delete layer', '⌫'], ['Undo / redo', '⌘Z ⇧⌘Z'],
     ];

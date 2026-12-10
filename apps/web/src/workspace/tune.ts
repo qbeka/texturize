@@ -1,6 +1,6 @@
 // Tune: the floating dark controls panel, after mini-editor's. Scrub bars fill the whole row, the
 // label sits left and the mono value right; double-click a label to reset it.
-import { POSTER_DEFAULTS, POSTER_STEPS, type PosterOptions } from 'texturize/poster';
+import { POSTER_DEFAULTS, POSTER_LAYERS, POSTER_STEPS, type PosterOptions } from 'texturize/poster';
 
 export interface LaceChoice { key: string; label: string; thumb: string }
 export interface TuneHost {
@@ -19,6 +19,9 @@ export interface TuneHost {
   downloadJSON(): void;
   loadJSON(): void;
   status(): string;
+  /** The reel demo plays the build; the product shows the finished poster with layer toggles. */
+  demo(): boolean;
+  placeFace(): void;
 }
 
 const I = {
@@ -84,7 +87,7 @@ export class Tune {
     this.playBtn = this.icon(I.play, 'Play the build', () => host.togglePlay());
     const head = h('div', { class: 'head' },
       h('div', { class: 'title', html: `${I.tune}<span>Tune</span>` }),
-      this.undoBtn, this.redoBtn, this.abEl, this.playBtn,
+      this.undoBtn, this.redoBtn, this.abEl, ...(host.demo() ? [this.playBtn] : []),
       this.icon(I.close, 'Close', () => this.open(false), 'ic close'));
 
     const o = () => host.options();
@@ -92,6 +95,7 @@ export class Tune {
     const pct = (v: number) => `${Math.round(v * 100)}`;
     const body = h('div', { class: 'body' });
 
+    const sec: Record<string, Node[]> = {};
     // build
     const steps = POSTER_STEPS.length;
     const stepRow = this.bar({
@@ -101,15 +105,26 @@ export class Tune {
       fmt: (v) => { const i = Math.min(steps - 1, Math.floor(v)); const n = POSTER_STEPS[i]; return `${n} ${String(i + 1).padStart(2, '0')}/${steps}`; },
     });
     this.stepBar = this.refreshers[this.refreshers.length - 1];
-    body.append(this.group('build'), h('div', { class: 'rows' }, stepRow));
+    sec.build = [this.group('build'), h('div', { class: 'rows' }, stepRow)];
+
+    // layers, like hiding layers in an editor
+    const toggle = (k: (typeof POSTER_LAYERS)[number]) => {
+      const b = h('button', { class: 'chip' }, k);
+      b.addEventListener('click', () => set({ layers: { ...o().layers, [k]: !o().layers[k] } }, true));
+      this.refreshers.push(() => b.setAttribute('aria-pressed', String(o().layers[k])));
+      return b;
+    };
+    sec.layers = [this.group('layers'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Layers' }, ...POSTER_LAYERS.map(toggle))];
 
     // photo
     const ph = (k: keyof PosterOptions['photo']) => ({ get: () => o().photo[k], set: (v: number, c: boolean) => set({ photo: { ...o().photo, [k]: v } }, c), reset: () => set({ photo: { ...o().photo, [k]: POSTER_DEFAULTS.photo[k] } }, true) });
-    body.append(this.group('photo'), h('div', { class: 'rows' },
+    const faceBtn = h('button', { class: 'chip' }, 'place face');
+    faceBtn.addEventListener('click', () => host.placeFace());
+    sec.photo = [this.group('photo'), h('div', { class: 'rows' },
       this.bar({ label: 'zoom', min: 0.4, max: 2.5, step: 0.01, fmt: (v) => `${v.toFixed(2)}×`, ...ph('zoom') }),
       this.bar({ label: 'x', min: 0, max: 1, step: 0.005, fmt: pct, ...ph('x') }),
       this.bar({ label: 'y', min: 0, max: 1, step: 0.005, fmt: pct, ...ph('y') }),
-      this.bar({ label: 'rotate', min: -30, max: 30, step: 0.5, fmt: (v) => `${v.toFixed(1)}°`, ...ph('rotate') })));
+      this.bar({ label: 'rotate', min: -30, max: 30, step: 0.5, fmt: (v) => `${v.toFixed(1)}°`, ...ph('rotate') })), h('div', { class: 'chips' }, faceBtn)];
 
     // lenses
     const lens = (i: 0 | 1, k: 'zoom' | 'r') => ({
@@ -117,26 +132,27 @@ export class Tune {
       set: (v: number, c: boolean) => { const cs = o().circles.map((x) => ({ ...x })) as PosterOptions['circles']; cs[i][k] = v; set({ circles: cs }, c); },
       reset: () => { const cs = o().circles.map((x) => ({ ...x })) as PosterOptions['circles']; cs[i][k] = POSTER_DEFAULTS.circles[i][k]; set({ circles: cs }, true); },
     });
-    body.append(this.group('lenses'), h('div', { class: 'rows' },
+    sec.lenses = [this.group('lenses'), h('div', { class: 'rows' },
       this.bar({ label: 'big size', min: 0.05, max: 0.6, step: 0.005, fmt: pct, ...lens(0, 'r') }),
       this.bar({ label: 'big zoom', min: 0.6, max: 2.5, step: 0.01, fmt: (v) => `${v.toFixed(2)}×`, ...lens(0, 'zoom') }),
       this.bar({ label: 'small size', min: 0.05, max: 0.6, step: 0.005, fmt: pct, ...lens(1, 'r') }),
-      this.bar({ label: 'small zoom', min: 0.6, max: 2.5, step: 0.01, fmt: (v) => `${v.toFixed(2)}×`, ...lens(1, 'zoom') })));
+      this.bar({ label: 'small zoom', min: 0.6, max: 2.5, step: 0.01, fmt: (v) => `${v.toFixed(2)}×`, ...lens(1, 'zoom') }))];
 
     // lace
     this.laceRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Lace' });
     const num = (k: 'relief' | 'laceScale' | 'dots' | 'grain') => ({ get: () => o()[k] as number, set: (v: number, c: boolean) => set({ [k]: v }, c), reset: () => set({ [k]: POSTER_DEFAULTS[k] }, true) });
-    body.append(this.group('lace'), this.laceRow, h('div', { class: 'rows' },
+    sec.lace = [this.group('lace'), this.laceRow, h('div', { class: 'rows' },
       this.bar({ label: 'relief', min: 0, max: 1, step: 0.01, fmt: pct, ...num('relief') }),
-      this.bar({ label: 'size', min: 6, max: 40, step: 0.5, fmt: (v) => v.toFixed(1), ...num('laceScale') })));
+      this.bar({ label: 'size', min: 6, max: 40, step: 0.5, fmt: (v) => v.toFixed(1), ...num('laceScale') }))];
     this.refreshers.push(() => this.paintLaces());
 
     // words
-    body.append(this.group('words'),
-      this.field('title', 'title', false),
+    // the title card only shows during the build, so the product leaves it out
+    sec.words = [this.group('words'),
+      ...(host.demo() ? [this.field('title', 'title', false)] : []),
       this.field('headline', 'headline', false),
       this.field('body', 'body', true),
-      this.field('word', 'vertical word', false));
+      this.field('word', 'vertical word', false)];
 
     // ink and finish
     const sw = h('input', { type: 'color', 'aria-label': 'Accent colour' }) as HTMLInputElement;
@@ -146,14 +162,16 @@ export class Tune {
     sw.addEventListener('change', () => set({ accent: sw.value }, true));
     hex.addEventListener('change', () => { const v = hex.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) set({ accent: v.startsWith('#') ? v : `#${v}` }, true); else hex.value = o().accent; });
     this.refreshers.push(() => { const a = o().accent; swBox.style.background = a; if (document.activeElement !== sw) sw.value = a; if (document.activeElement !== hex) hex.value = a; });
-    body.append(this.group('ink'), h('div', { class: 'rows' },
+    sec.ink = [this.group('ink'), h('div', { class: 'rows' },
       h('label', { class: 'swrow' }, h('span', { class: 'k' }, 'accent'), swBox, hex),
       this.bar({ label: 'dots', min: 0, max: 1, step: 0.01, fmt: pct, ...num('dots') }),
-      this.bar({ label: 'grain', min: 0, max: 1, step: 0.01, fmt: pct, ...num('grain') })));
+      this.bar({ label: 'grain', min: 0, max: 1, step: 0.01, fmt: pct, ...num('grain') }))];
 
     // share
     const chip = (label: string, on: () => void) => { const b = h('button', { class: 'chip' }, label); b.addEventListener('click', on); return b; };
-    body.append(this.group('share'), h('div', { class: 'chips' }, chip('copy link', () => host.copyLink()), chip('preset json', () => host.downloadJSON()), chip('load json', () => host.loadJSON())));
+    sec.share = [this.group('share'), h('div', { class: 'chips' }, chip('copy link', () => host.copyLink()), chip('preset json', () => host.downloadJSON()), chip('load json', () => host.loadJSON()))];
+    const order = host.demo() ? ['build', 'photo', 'lenses', 'lace', 'words', 'ink', 'share'] : ['words', 'ink', 'lace', 'lenses', 'photo', 'layers', 'share'];
+    for (const k of order) body.append(...sec[k]);
 
     this.statusEl = h('span', { class: 'status' });
     const save = h('button', { class: 'btn', html: 'Save <kbd>⌘S</kbd>' });

@@ -20,6 +20,10 @@
       "types": "./dist/subject.d.ts",
       "import": "./dist/subject.js"
     },
+    "./poster": {
+      "types": "./dist/poster/index.d.ts",
+      "import": "./dist/poster/index.js"
+    },
     "./internal": {
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"

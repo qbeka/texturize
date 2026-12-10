@@ -58,7 +58,7 @@ test('400% crops of the print looks', async ({ page }) => {
   const dir = resolve(ROOT, 'tests/screens/zoom');
   mkdirSync(dir, { recursive: true });
   await page.setViewportSize({ width: 1700, height: 1400 });
-  for (const [name, cx, cy] of [['Riso Pink/Blue', 0.45, 0.3], ['Riso Fluoro', 0.45, 0.3], ['Newsprint', 0.45, 0.3], ['Pop Dots', 0.5, 0.32], ['Xerox', 0.45, 0.25], ['Screenprint', 0.45, 0.3], ['Letterpress', 0.45, 0.3], ['Film 400', 0.45, 0.3]] as const) {
+  for (const [name, cx, cy] of [['Riso Pink and Blue', 0.45, 0.3], ['Riso Fluoro', 0.45, 0.3], ['Newsprint', 0.45, 0.3], ['Pop Dots', 0.5, 0.32], ['Xerox', 0.45, 0.25], ['Screenprint', 0.45, 0.3], ['Letterpress', 0.45, 0.3], ['Film 400', 0.45, 0.3]] as const) {
     await page.goto(`/lab.html?w=1600&preset=${encodeURIComponent(name)}&img=${portraitUrl()}&subject=1&zoom=4&cx=${cx}&cy=${cy}`);
     await waitGlobal(page, '__labDone', 120_000);
     await page.locator('figure canvas').first().screenshot({ path: resolve(dir, `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-400.png`) });

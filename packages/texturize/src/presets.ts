@@ -19,7 +19,7 @@ const RAW: Raw[] = [
     ],
   },
   {
-    name: 'Riso Pink/Blue',
+    name: 'Riso Pink and Blue',
     seed: 11,
     layers: [
       { type: 'riso', params: { inks: ['#ff48b0', '#0078bf'], misreg: 3, grain: 1.7, starve: 0.45, contrast: 1.05 } },
@@ -128,9 +128,13 @@ const RAW: Raw[] = [
 
 export const PRESETS: Preset[] = RAW.map((r) => normalizePreset({ version: 1, ...r }));
 
-/** Look up a library preset by name or slug ("Riso Pink/Blue", "riso-pink-blue"). Returns a fresh copy. */
+// names a library preset used to have, so saved slugs keep resolving
+const ALIASES: Record<string, string> = { risopinkblue: 'risopinkandblue' };
+const keyOf = (name: string) => { const k = name.toLowerCase().replace(/[^a-z0-9]/g, ''); return ALIASES[k] ?? k; };
+
+/** Look up a library preset by name or slug ("Riso Pink and Blue", "riso-pink-and-blue"). Returns a fresh copy. */
 export function presetByName(name: string): Preset {
-  const k = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = keyOf(name);
   const p = PRESETS.find((q) => q.name.toLowerCase().replace(/[^a-z0-9]/g, '') === k);
   if (!p) throw new PresetError(`Unknown preset "${name}". Library: ${PRESETS.map((q) => slugOf(q.name)).join(', ')}`);
   return structuredClone(p);
@@ -138,7 +142,7 @@ export function presetByName(name: string): Preset {
 
 /** True if a library preset has this name or slug. */
 export function hasPreset(name: string): boolean {
-  const k = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = keyOf(name);
   return PRESETS.some((q) => q.name.toLowerCase().replace(/[^a-z0-9]/g, '') === k);
 }
 

@@ -1,5 +1,5 @@
 /**
- * `<texture-surface preset="riso-pink-blue" mode="backdrop" animate>`
+ * `<texture-surface preset="riso-pink-and-blue" mode="backdrop" animate>`
  *
  * preset: a library name or slug, `#id` of a `<script type="application/json">` holding preset JSON,
  * or a URL ending in .json.
@@ -30,7 +30,7 @@ export class TextureSurface extends HTMLElement {
     this.handle?.destroy();
     this.handle = null;
     if (getComputedStyle(this).display === 'inline') this.style.display = 'block';
-    const preset = await loadPreset(this.getAttribute('preset') ?? 'riso-pink-blue');
+    const preset = await loadPreset(this.getAttribute('preset') ?? 'riso-pink-and-blue');
     if (my !== this.gen) return;
     this.handle = texturize(this, preset, {
       mode: (this.getAttribute('mode') as 'backdrop' | 'overlay') ?? 'backdrop',

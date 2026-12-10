@@ -40,7 +40,7 @@ test('keyboard: presets, tabs, layers, compare, undo', async ({ page }) => {
   await page.goto('/');
   await ready(page);
   await page.keyboard.press('2');
-  expect(await presetName(page)).toBe('Riso Pink/Blue');
+  expect(await presetName(page)).toBe('Riso Pink and Blue');
   await page.keyboard.press('ArrowRight');
   expect(await presetName(page)).toBe('Riso Fluoro');
   await page.keyboard.press('1');

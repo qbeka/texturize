@@ -38,7 +38,7 @@ A preset is plain JSON:
 
 ```json
 {
-  "version": 1, "name": "Riso Pink/Blue", "seed": 11,
+  "version": 1, "name": "Riso Pink and Blue", "seed": 11,
   "layers": [
     { "type": "riso", "params": { "inks": ["#ff48b0", "#0078bf"], "misreg": 3, "grain": 1.7 } },
     { "type": "paper", "params": { "texture": "paper/paper-cold-press", "tint": "#f9f7f2" } }

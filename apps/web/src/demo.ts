@@ -11,7 +11,7 @@ const FILM = qs.get('film') === '1';
 const MANUAL = qs.get('clock') === 'manual';
 const PORTRAIT = '/photos/portrait-studio-short-hair.jpg';
 // presets come and go in the library; only show the ones that exist
-const CHIPS = ['Photomontage', 'Letterpress', 'Riso Pink/Blue', 'Xerox', 'Newsprint', 'Screenprint', 'Lace'].filter(hasPreset);
+const CHIPS = ['Photomontage', 'Letterpress', 'Riso Pink and Blue', 'Xerox', 'Newsprint', 'Screenprint', 'Lace'].filter(hasPreset);
 
 // ------------------------------------------------------------------ shared
 const subjects = new WeakMap<HTMLImageElement, Promise<Subject | undefined>>();

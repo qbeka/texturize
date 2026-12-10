@@ -6,6 +6,10 @@ import { resolveTexture, photoAssets, assetUrl } from './assets';
 import { exportLoop, videoSupported } from './video';
 import { detectSubject } from 'texturize/subject';
 import type { Subject } from 'texturize';
+import SUBJECTS from './subjects.json';
+
+// the bundled samples ship their subject, so the first print lands on the face without waiting for MediaPipe
+const BAKED = new URLSearchParams(location.search).has('nocache') ? {} : (SUBJECTS as unknown as Record<string, Subject>);
 
 type Tab = 'library' | 'layers' | 'export';
 type ExportKind = 'png' | 'video' | 'css' | 'json' | 'code';
@@ -21,7 +25,9 @@ export class App {
   private thumbTx: Texturizer;
   private source: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null = null;
   private sourceName = '';
-  private sourceSize = { w: 1, h: 1 };
+  private sourceUrl = '';
+  // the first sample is a 2:3 portrait, so the blank sheet already has its shape before the photo decodes
+  private sourceSize = { w: 2, h: 3 };
   private preset: Preset;
   private presetIndex = 0;
   private selected = -1;
@@ -31,8 +37,10 @@ export class App {
   private videoFormat: 'mp4' | 'webm' = 'mp4';
   private split = 0;
   private intro = true;
+  private pulling = false;
+  private passCv!: HTMLCanvasElement;
+  private roller!: HTMLElement;
   private dragging = false;
-  private sweepRaf = 0;
   private compare = true;
   private peek = false;
   private undo: string[] = [];
@@ -47,6 +55,7 @@ export class App {
   private subject: Subject | undefined;
   private subjectTok = 0;
   private subjectDone = false;
+  private subjectAt = 0;
   private thumbsDirty = true;
   private anim = 0;
   private lastRenderMs = 0;
@@ -79,6 +88,7 @@ export class App {
     this.samples = photos.map((p) => ({ name: p.title, url: assetUrl(p.file), thumb: assetUrl(p.thumb) }));
     this.samples.push({ name: 'UI card', url: '/photos/ui-card.png', thumb: '/photos/ui-card.png' });
     this.build();
+    this.blankSheet();
     this.bindKeys();
     this.bindDrop();
     new ResizeObserver(() => { this.layout(); this.movePill(); this.dirty = true; }).observe(this.stage);
@@ -103,7 +113,9 @@ export class App {
     const after = h('div', { class: 'after' }, this.tx.canvas as HTMLCanvasElement);
     (this.tx.canvas as HTMLCanvasElement).setAttribute('aria-label', 'Textured');
     this.splitEl = h('div', { class: 'split' }, h('div', { class: 'knob', role: 'slider', 'aria-label': 'Compare', tabindex: '0' }, icon.arrows()));
-    this.frameEl = h('div', { class: 'frame' }, this.beforeCv, after, this.splitEl,
+    this.passCv = h('canvas', { class: 'pass', 'aria-hidden': 'true' });
+    this.roller = h('div', { class: 'roller', 'aria-hidden': 'true' });
+    this.frameEl = h('div', { class: 'frame pulling' }, this.beforeCv, this.passCv, after, this.roller, this.splitEl,
       h('span', { class: 'tag l' }, 'Before'), h('span', { class: 'tag r' }, 'After'));
     this.stage = h('main', { class: 'stage' }, this.frameEl, h('div', { class: 'drop' }, 'Drop an image or preset'));
     this.bindCompare();
@@ -617,15 +629,16 @@ export class App {
       const img = new Image();
       img.src = s.url;
       await img.decode();
-      this.setSource(img, s.name);
+      this.setSource(img, s.name, s.url);
     } catch {
       toast('Could not load sample');
     }
   }
 
-  setSource(src: HTMLImageElement | HTMLCanvasElement | ImageBitmap, name: string) {
+  setSource(src: HTMLImageElement | HTMLCanvasElement | ImageBitmap, name: string, url = '') {
     this.source = src;
     this.sourceName = name;
+    this.sourceUrl = url;
     const w = (src as HTMLImageElement).naturalWidth || src.width;
     const hh = (src as HTMLImageElement).naturalHeight || src.height;
     this.sourceSize = { w, h: hh };
@@ -634,13 +647,18 @@ export class App {
     this.subject = undefined;
     this.subjectDone = false;
     const tok = ++this.subjectTok;
-    void detectSubject(src, { wasmBase: '/mediapipe', modelBase: '/models' }).then((sub) => {
+    const baked = BAKED[url];
+    if (baked) { this.subject = baked; this.subjectDone = true; }
+    else void detectSubject(src, { wasmBase: '/mediapipe', modelBase: '/models' }).then((sub) => {
       if (tok !== this.subjectTok) return;
       this.subject = sub;
       this.subjectDone = true;
       this.dirty = true;
       this.thumbsDirty = true;
     });
+    this.intro = true;
+    this.subjectAt = performance.now();
+    this.blankSheet();
     this.fileEl.textContent = `${name} · ${w}×${hh}`;
     this.layout();
     this.buildLibrary();
@@ -692,25 +710,62 @@ export class App {
   }
 
   private stopSweep() {
-    cancelAnimationFrame(this.sweepRaf);
-    this.sweepRaf = 0;
+    for (const a of this.pullAnims) a.finish();
   }
 
-  // one 600 ms reveal on first render: original wipes away to the result (split 0 is the full result)
-  private sweep() {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t0 = performance.now();
-    const ease = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - ((-2 * t + 2) ** 4) / 2);
+  private pullAnims: Animation[] = [];
+
+  // hide the print and show a blank sheet until the next pull
+  private blankSheet() {
+    for (const a of this.pullAnims) a.cancel();
+    this.pullAnims = [];
+    this.frameEl.classList.add('pulling', 'blank');
+    this.frameEl.style.background = sheetColor(this.preset);
+  }
+
+  // The opening: the print is pulled onto a blank sheet the way a press lays it down, first the key plate,
+  // then the full print with its accent ink. Web Animations keep running when the main thread is busy
+  // and land on the final frame even in a background tab, so the stage can never stall on a blank or the original.
+  private pull() {
+    const cw = this.frameEl.clientWidth, ch = this.frameEl.clientHeight;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const size = { width: Math.round(cw * dpr), height: Math.round(ch * dpr), subject: this.subject };
+    this.blankSheet();
+    this.frameEl.classList.remove('blank');
     this.compare = true;
-    this.split = 1;
+    this.split = 0;
     this.applySplit();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / 600);
-      this.split = 1 - ease(t);
-      this.applySplit();
-      this.sweepRaf = t < 1 ? requestAnimationFrame(step) : 0;
-    };
-    this.sweepRaf = requestAnimationFrame(step);
+    const first = firstPass(this.preset);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (first && !reduce) {
+      this.tx.render(first, size);
+      this.passCv.width = this.tx.canvas.width; this.passCv.height = this.tx.canvas.height;
+      this.passCv.getContext('2d')!.drawImage(this.tx.canvas as HTMLCanvasElement, 0, 0);
+    } else this.passCv.width = 0;
+    this.tx.render(this.preset, { ...size, frame: this.frame });
+    if (reduce) { this.endPull(); return; }
+    this.pulling = true;
+    const after = this.frameEl.querySelector<HTMLElement>('.after')!;
+    const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
+    // the roller lays the key plate on the way down and the accent ink on the way back up
+    const down = { wipe: [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], roll: [{ transform: 'translateY(-14px)' }, { transform: `translateY(${ch + 14}px)` }] };
+    const up = { wipe: [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)' }], roll: [{ transform: `translateY(${ch + 14}px)` }, { transform: 'translateY(-14px)' }] };
+    const plates: [HTMLElement, typeof down, number, number][] = first ? [[this.passCv, down, 0, 380], [after, up, 380, 360]] : [[after, down, 0, 460]];
+    this.pullAnims = [];
+    for (const [el, dir, delay, duration] of plates) {
+      this.pullAnims.push(el.animate(dir.wipe, { duration, delay, easing: ease, fill: 'both' }));
+      this.pullAnims.push(this.roller.animate(dir.roll, { duration, delay, easing: ease, fill: delay ? 'forwards' : 'both' }));
+    }
+    void Promise.all(this.pullAnims.map((a) => a.finished)).then(() => this.endPull(), () => {});
+  }
+
+  private endPull() {
+    for (const a of this.pullAnims) a.cancel();
+    this.pullAnims = [];
+    this.pulling = false;
+    this.frameEl.classList.remove('pulling');
+    this.frameEl.style.background = '';
+    this.applySplit();
   }
 
   private applySplit() {
@@ -751,6 +806,14 @@ export class App {
         this.texPending++;
         this.tx.loadTextures(this.preset).finally(() => { this.texPending--; });
       }
+    } else if (this.dirty && this.intro) {
+      // a new photo waits a moment for its face, so the collage doesn't jump right after the pull
+      if (this.subjectDone || performance.now() - this.subjectAt > 1200) {
+        this.intro = false;
+        this.dirty = false;
+        this.frame = animated ? this.anim : 0;
+        this.pull();
+      }
     } else if (this.dirty) {
       this.dirty = false;
       this.frame = animated ? this.anim : 0;
@@ -759,9 +822,8 @@ export class App {
       const t0 = performance.now();
       this.tx.render(this.preset, { width: Math.round(cw * dpr), height: Math.round(ch * dpr), frame: this.frame, subject: this.subject });
       this.lastRenderMs = performance.now() - t0;
-      if (this.intro && this.tx.hasAllTextures(this.preset)) { this.intro = false; this.sweep(); }
     }
-    if (this.thumbsDirty) this.renderThumbs();
+    if (this.thumbsDirty && !this.intro && !this.pulling) this.renderThumbs();
   };
 
   // ---------------------------------------------------------------- history
@@ -848,13 +910,37 @@ export class App {
       preset: () => this.preset,
       pick: (i: number) => this.pickPreset(i),
       lastRenderMs: () => this.lastRenderMs,
-      ready: () => !!this.source && this.subjectDone && !this.dirty && !this.texPending && this.tx.hasAllTextures(this.preset),
+      ready: () => !!this.source && !this.pulling && !this.intro && this.subjectDone && !this.dirty && !this.texPending && this.tx.hasAllTextures(this.preset),
       thumbs: () => this.thumbsReady,
       engine: this.tx,
       subject: () => this.subject,
+      sourceUrl: () => this.sourceUrl,
       stageSize: () => ({ w: this.tx.canvas.width, h: this.tx.canvas.height }),
     };
   }
+}
+
+// the colour of the stock a preset prints on, for the blank sheet before a pull
+function sheetColor(p: Preset): string {
+  const on = p.layers.filter((l) => l.enabled);
+  const tint = on.find((l) => l.type === 'paper' && typeof l.params.tint === 'string')?.params.tint
+    ?? on.find((l) => typeof l.params.paper === 'string')?.params.paper;
+  return typeof tint === 'string' ? tint : '#f6f3ec';
+}
+
+// the key plate of a preset: the print without its accents (collage pieces, rules, lace, foil), or a riso
+// print's first drum. Null when the look is a single pass.
+const ACCENTS = new Set(['cutout', 'lines', 'lace', 'foil']);
+function firstPass(p: Preset): Preset | null {
+  const q = clone(p);
+  let changed = false;
+  for (const l of q.layers) if (l.enabled && ACCENTS.has(l.type)) { l.enabled = false; changed = true; }
+  if (!changed) {
+    const r = q.layers.find((l) => l.enabled && l.type === 'riso');
+    const inks = r?.params.inks;
+    if (r && Array.isArray(inks) && inks.length > 1) { r.params.inks = inks.slice(0, 1); changed = true; }
+  }
+  return changed ? q : null;
 }
 
 function debounce<T extends unknown[]>(fn: (...a: T) => void, ms: number) {

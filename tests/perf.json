@@ -1,31 +1,31 @@
 {
-  "date": "2026-12-10T20:37:27.084Z",
+  "date": "2026-12-10T22:56:52.953Z",
   "engine": {
     "size": "3840x2160",
     "layers": 5,
     "runs": [
-      16.1,
-      15.1,
-      15.1,
-      14.6,
-      14.6,
-      15,
-      15.6,
-      15.9,
-      15.4,
-      14.4,
-      14.7,
-      14.7
+      12.3,
+      12.1,
+      12,
+      12,
+      11.8,
+      12,
+      12.1,
+      12.8,
+      12,
+      12.6,
+      12.2,
+      12.1
     ],
-    "median": 15.1,
-    "min": 14.4,
-    "max": 16.1,
-    "readbackMs": 205.9,
-    "batch10PerFrameMs": 16.1,
-    "heroMedian": 18.6,
+    "median": 12.1,
+    "min": 11.8,
+    "max": 12.8,
+    "readbackMs": 198.8,
+    "batch10PerFrameMs": 11.5,
+    "heroMedian": 13,
     "eightK": {
       "size": "7680x4320",
-      "ms": 828
+      "ms": 798.2
     },
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
   },
@@ -35,42 +35,42 @@
     "cardSize": "464x448",
     "dpr": 1,
     "baseline": {
-      "frames": 180,
-      "meanMs": 16.67,
-      "p95Ms": 16.8,
-      "over20": 0,
-      "scriptMs": 0.02
-    },
-    "textured": {
       "frames": 181,
       "meanMs": 16.67,
       "p95Ms": 16.7,
       "over20": 0,
       "scriptMs": 0.011
     },
-    "plateSetupMs": 168.2,
+    "textured": {
+      "frames": 181,
+      "meanMs": 16.67,
+      "p95Ms": 16.8,
+      "over20": 0,
+      "scriptMs": 0.018
+    },
+    "plateSetupMs": 176.5,
     "plateRenderMsPerCard": [
-      14.2,
-      8.5,
-      9,
-      7.7,
-      10,
-      7.8
+      9.8,
+      7.6,
+      8,
+      7.1,
+      7.5,
+      7.2
     ],
     "cycleDrawMs": 0
   },
   "uiMotion": {
-    "frames": 255,
+    "frames": 256,
     "meanMs": 16.67,
-    "p95Ms": 16.8,
+    "p95Ms": 16.7,
     "over20": 0,
     "maxMs": 16.8
   },
   "workspaceBuild": {
-    "frames": 1010,
+    "frames": 1013,
     "medianMs": 16.7,
-    "p95Ms": 16.7,
-    "over20": 1,
-    "maxMs": 33.4
+    "p95Ms": 16.8,
+    "over20": 0,
+    "maxMs": 16.8
   }
 }

@@ -5,7 +5,7 @@ import { toCSS, presetByName } from 'texturize';
 import { CARD_CSS, CARD_HTML } from './ui-card';
 
 const st = document.createElement('style'); st.textContent = CARD_CSS; document.head.append(st);
-const names = ['Vogue Collage', 'Riso Pink/Blue', 'Xerox', 'Newsprint', 'Screenprint', 'Dither', 'Letterpress', 'Lace'];
+const names = ['Photomontage', 'Riso Pink/Blue', 'Xerox', 'Newsprint', 'Screenprint', 'Dither', 'Letterpress', 'Lace'];
 const g = document.getElementById('g')!;
 async function main() {
 for (const n of names) {

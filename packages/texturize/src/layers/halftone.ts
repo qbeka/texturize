@@ -43,6 +43,8 @@ float screenThr(vec2 p, vec2 q, float cellPx, float a, float salt) {
   float t;
   if (u_mode == MODE_LINES) t = abs(fract(r.y) - 0.5) * 2.0;
   else if (u_mode == MODE_FM) t = blueSmooth(p / max(cellPx * 0.28, 1.0), salt);
+  // Ben-Day flats print round dots that never close into a checker of diamonds
+  else if (u_flats >= 1.0) t = length(fract(r) - 0.5) * 1.41421;
   else t = spotEq(r);
   float fib = (vnoise(q * 1.9, salt + 40.0) - 0.5) * 0.6 + (vnoise(q * 5.3, salt + 41.0) - 0.5) * 0.4;
   return t + fib * u_rough * 0.18;
@@ -75,13 +77,19 @@ vec4 separate(vec3 c) {
 // The tone a dot prints at. With flats, each dot takes one tone from its own cell centre, so a flat step
 // never cuts through a dot (no rainbow wedges); otherwise the local tone, prefiltered to the screen.
 float chanTone(int ch, vec2 p, float cellPx, float a, vec3 cLocal) {
-  vec3 c = cLocal;
   if (u_flats >= 1.0) {
     vec2 r = rot(a) * p / cellPx;
     vec2 pc = rot(-a) * ((floor(r) + 0.5) * cellPx);
-    c = prevLod(pc, log2(max(cellPx * 0.6, 1.0)));
+    vec4 sc = separate(prevLod(pc, log2(max(cellPx * 0.6, 1.0))));
+    vec4 sl = separate(cLocal);
+    float tc = ch == 0 ? sc.x : ch == 1 ? sc.y : ch == 2 ? sc.z : sc.w;
+    float tl = ch == 0 ? sl.x : ch == 1 ? sl.y : ch == 2 ? sl.z : sl.w;
+    // solids follow the image's own edge, shared by every plate, so no plate steps out past another;
+    // dots take one tone from their cell centre, so a flat step never cuts through a dot
+    float solid = smoothstep(0.8, 0.98, tl);
+    return mix(min(tc, 0.62), 1.0, solid);
   }
-  vec4 s = separate(c);
+  vec4 s = separate(cLocal);
   return ch == 0 ? s.x : ch == 1 ? s.y : ch == 2 ? s.z : s.w;
 }
 

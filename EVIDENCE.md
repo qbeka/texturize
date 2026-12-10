@@ -11,14 +11,14 @@ Every number here comes from a test or page in this repo. Machine: Apple M5 Pro,
 | 3840×2160, 5 layers (gradient map, CMYK halftone, lace, paper, grain), render + GPU sync | median **12.1 ms** (12 runs, 11.7 to 12.8) |
 | Same stack, 10 renders back to back, one sync | **11.7 ms** per frame |
 | Same stack incl. full 33 MB pixel readback | 200 ms |
-| 3840×2160, Vogue Collage (11 layers) | median 19.8 ms |
-| 7680×4320 export, Vogue Collage, render + readback | 1086 ms |
+| 3840×2160, Photomontage (7 layers) | median 16.3 ms |
+| 7680×4320 export, Photomontage, render + readback | 997 ms |
 
 Round 1 measured 9.5 ms for the same stack; round 2 added mipmaps on grain and placed lace scans (13.2 ms); round 4 is 12.1 ms. The 8K figure varies run to run with readback (873 ms in round 2). Render + GPU sync is timed with a 1-pixel `readPixels` after the draw calls, which blocks until the GPU finishes.
 
 ## Live UI overlay cost
 
-`apps/web/bench-live.html`, test `tests/perf.spec.ts › live UI overlay frame cost`. Six cards textured with Vogue Collage plus animated grain (two runs agree within 0.1 ms; the earlier run had one frame over 20 ms in each condition), a moving element forcing a new frame every vsync, 3 s each.
+`apps/web/bench-live.html`, test `tests/perf.spec.ts › live UI overlay frame cost`. Six cards textured with Photomontage plus animated grain (two runs agree within 0.1 ms; the earlier run had one frame over 20 ms in each condition), a moving element forcing a new frame every vsync, 3 s each.
 
 | | mean frame | p95 | frames over 20 ms | script per frame |
 |---|---|---|---|---|
@@ -46,9 +46,9 @@ Test `tests/engine.spec.ts › same seed gives identical pixels`: every library 
 ## Round 2 checks
 
 - **Distinct looks**: `tests/engine.spec.ts › no two library looks are near-duplicates` renders every library look at 240 px on the portrait and computes pairwise SSIM (luma, 8 px windows). Highest pair: Riso Pink/Blue vs Film 400 at **0.79**; Riso Pink/Blue vs Riso Fluoro **0.72** (round 1 they were near-identical).
-- **Subject detection**: `› subject detection anchors the eye strip on a face`: MediaPipe finds the face and both eyes on the bundled portrait (face box 0.32, 0.21, 0.44 × 0.29; eyes at y 0.30 and 0.31). Same check by eye on a second portrait and a poster in `tests/screens/` and the lab.
+- **Subject detection**: `› subject detection finds the face and both eyes`: MediaPipe finds the face and both eyes on the bundled portrait (face box 0.32, 0.21, 0.44 × 0.29; eyes at y 0.30 and 0.31). Same check by eye on a second portrait and a poster in `tests/screens/` and the lab.
 - **400% crops**: `› 400% crops of the print looks` writes nearest-neighbour 4× crops of nine looks to `tests/screens/zoom/` (riso FM dots, rosettes, Ben-Day flats, toner blobs, letterpress deboss, foil).
-- **Readable live UI**: on `/demo/` the Vogue Collage card keeps every label, amount and button clear; cutouts relocate to clear space and lace and lines open around text (`tests/screens/demo.png`).
+- **Readable live UI**: on `/demo/` the Photomontage card keeps every label, amount and button clear; cutouts relocate to clear space (`tests/screens/demo.png`).
 - **Exports**: `tests/app.spec.ts` asserts the CSS export contains an SVG filter and the Code export names a library look (`preset="xerox"`).
 
 ## Round 3 checks
@@ -56,7 +56,7 @@ Test `tests/engine.spec.ts › same seed gives identical pixels`: every library 
 - **App export path**: the reviewer's square riso dots came from 1x export, where a unit is about 1 device px and grains were 1.7 px. Five looks were exported again through the app's own Export › 1x › Download PNG (1280×1920) and cropped at 400%: `tests/screens/gate.png` puts them next to the reviewer's real scans (riso, hot foil, plate dots). Riso grains are now at least 3.4 px with soft round edges, pink under blue prints purple, solids merge into a toothed film, and Fluoro keeps paper white in highlights. Foil has no lattice noise, only one light band and a 1px die edge, and letterpress has no per-dot bevel. I scored Riso Pink/Blue 7, Riso Fluoro 7, Gold Foil 7 and Letterpress 7 against the scans; the round 3 reviewer disagreed on riso and foil (4), see round 4.
 - **Distinct looks**: pairwise SSIM over all 14 looks at 240 px. Highest pair: Gold Foil vs Film 400 at **0.761** (round 2: 0.79).
 - **Cyanotype thumbnail**: at the library's `minUnit: 0.42` the brush coat keeps the image with a 4 to 9% margin (`tests/screens/cyanotype-thumb.png`).
-- **Fold**: one continuous crease, no dashes (`tests/screens/vogue-collage.png`, 400% crop in `tests/screens/zoom/`).
+- **Fold**: one continuous crease, no dashes (`tests/screens/photomontage.png`, 400% crop in `tests/screens/zoom/`).
 - **No face**: on the poster, a still life and the UI card (`tests/screens/collage-no-face.png`), the circle rings the busiest spot and the strip takes the clearest band off detected text. On a 1440×900 marketing-page screenshot the headline, subline and nav were detected and the strip went to the empty band below them.
 - **CSS export**: 1.6 to 4.1 KB per look (filter plus tiling grain, no baked plate), measured on `css-check.html` for 8 looks. It fits any layout (`tests/screens/css-export-check.png`).
 - **Copy and chrome**: no helper notes in Export. Loop is disabled when nothing moves. Before/After chips show only while comparing. The procedural swatch is a hatched tile with no text.
@@ -69,7 +69,7 @@ Test `tests/engine.spec.ts › same seed gives identical pixels`: every library 
 - **Newsprint tone**: on the portrait's cheeks at 1280 px (two 120×90 px patches), paper share is **31 to 37%** (pixels within 0.09 RGB of the measured paper colour) and near-black is **0%** (round 3: 4% paper, 29 to 34% near-black on the reviewer's image). That is still under the reviewer's 45% target, because the soft dot edges count as ink in this measure.
 - **Distinct looks**: the highest SSIM pair over the 13 looks is Film 400 vs Cyanotype at **0.737**.
 - **Preview equals export**: `tests/app.spec.ts › stage preview matches the engine render for every library preset` compares the stage canvas with an off-screen render at the same size for every preset: mean abs diff under 2/255. It fails on the round 3 code (scans not loaded) and passes now.
-- **Live card**: no tone screen behind or through any text line, and the chart is a no-go zone. On `/demo/` the red block lands between rows and the eye strip skips when there is no clear band (`tests/screens/demo.png`).
+- **Live card**: no tone screen behind or through any text line, and the chart is a no-go zone. On `/demo/` the red disc and the slice move to clear space or step back when there is none (`tests/screens/demo.png`).
 - **CSS export**: 1.3 to 3.8 KB per look. The filter runs on a background copy and on graphics only, so all text in `tests/screens/css-export-check.png` is unfiltered.
 - **Film**: 13.5 s, 406 frames, **17.5 MB** (H.264 CRF 18, yuv420p, BT.709), passes the banding check on 8 sampled frames, no pointer (asserted), no hold without motion, posters rendered at 2× and shown at 1:1 (no moiré at 1:1). Autoplay p95 16.8 ms.
 - **Tests**: 18/18 Playwright, 7/7 vitest.

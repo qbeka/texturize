@@ -55,7 +55,7 @@ Tests: schema round-trip (vitest), determinism (Playwright, pixel hash on two re
 - **Subject-aware collage**: `texturize/subject` runs MediaPipe face detection and selfie segmentation once per image (CPU delegate, lazy-loaded; models in `/models`, wasm served from the package). A saliency pass is the fallback. Cutouts (`anchor: eyes | face | subject`) and the circle (`anchor: face`) follow it.
 - **Live UI**: content stays readable. Tone filters go only on text-free parts, cutouts move to the nearest spot that clears every text box (shrinking, else dropped), and ink plates get soft holes around text.
 - **API**: public entry is `Texturizer`, `texturize`, `toCSS`, `PRESETS`, `presetByName` (throws, lists names), `parsePreset`, `serializePreset`. Editor helpers moved to `texturize/internal`. Scans ship in the package with a generated index; the default resolver points at them.
-- **Exports**: CSS bakes the plate (lace, lines, dust, paper pieces) into a PNG drawn by `::after`. Code export names library looks (`preset="vogue-collage"`) and puts edited looks in one JSON script tag.
+- **Exports**: CSS bakes the plate (lace, lines, dust, paper pieces) into a PNG drawn by `::after`. Code export names library looks (`preset="photomontage"`) and puts edited looks in one JSON script tag.
 
 ## Round 3 decisions (after review r2)
 - **Riso**: the app exported at 1x where a unit is about 1 px, so FM dots were 1.7 px and read as square texels. Grains now have a 3.4 device px floor with a soft edge, a broad density drift over every tone, merge into a toothed film in solids, and later drums print as a translucent film so pink under blue is purple. Fluoro uses a lighter tone curve so highlights stay paper white.

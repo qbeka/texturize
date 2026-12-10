@@ -5,7 +5,7 @@ import { CARD_CSS, CARD_HTML } from './ui-card';
 import { resolveTexture } from './assets';
 
 const qs = new URLSearchParams(location.search);
-const PRESET = qs.get('preset') ?? 'Vogue Collage';
+const PRESET = qs.get('preset') ?? 'Photomontage';
 const st = document.createElement('style'); st.textContent = CARD_CSS; document.head.append(st);
 const g = document.getElementById('g')!;
 const cards = Array.from({ length: 6 }, () => { const c = document.createElement('div'); c.className = 'uicard'; c.innerHTML = CARD_HTML; g.append(c); return c; });

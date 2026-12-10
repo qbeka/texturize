@@ -2,7 +2,7 @@
 
 One WebGL2 engine that makes photos, posters and live web UI look printed: riso, halftone, photocopy, screenprint, letterpress, grain, dither, paper, lace and collage cutouts that find the face, as a small JSON layer stack.
 
-![Vogue Collage on a portrait and a UI card](tests/screens/demo.png)
+![Photomontage on a portrait and a UI card](tests/screens/demo.png)
 
 ## Run
 
@@ -25,11 +25,11 @@ import { detectSubject } from 'texturize/subject';
 
 const tx = new Texturizer();
 tx.setSource(image);
-await tx.renderAsync('vogue-collage', { subject: await detectSubject(image) });
+await tx.renderAsync('photomontage', { subject: await detectSubject(image) });
 document.body.append(tx.canvas);
 
 // off-screen, any size up to the GPU limit, top row first
-const { data } = tx.renderPixels('vogue-collage', { width: 7680, height: 4320 });
+const { data } = tx.renderPixels('photomontage', { width: 7680, height: 4320 });
 ```
 
 Size defaults to the image. Every render method takes a preset object or a library name. `subject` (face, eyes and subject box from MediaPipe, plus text lines and a focus point from an edge map) lets the eye strip, circle and lace land on the person, and on photos without a face keeps the strip off text. `detectSubject` fetches the MediaPipe wasm from jsDelivr and pinned models from Google unless you pass `wasmBase` and `modelBase` (the app serves both locally). `tilt: [x, y]` moves the light on letterpress and the foil layer.
@@ -52,7 +52,7 @@ Sizes are in units where the short side is 1000, so a thumbnail and an 8K export
 
 ```html
 <script type="module">import 'texturize/element';</script>
-<texture-surface preset="vogue-collage" mode="backdrop" animate>
+<texture-surface preset="photomontage" mode="backdrop" animate>
   <!-- your UI -->
 </texture-surface>
 ```

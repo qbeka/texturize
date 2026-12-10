@@ -22,7 +22,7 @@ export interface FilmDeps {
 
 const W = 1920, H = 1080;
 const DURATION = 13500;
-const HERO = 'Vogue Collage';
+const HERO = 'Photomontage';
 const MACRO_LOOK = hasPreset('Letterpress') ? 'Letterpress' : HERO;
 const SECOND = '/photos/portrait-sunglasses-chair.jpg';
 
@@ -63,7 +63,7 @@ function spring(t: number, stiffness = 170, damping = 22): number {
 
 // ------------------------------------------------------------------ timeline (ms)
 const T = {
-  pushA: 1000, pushB: 1800, toneA: 1250, toneB: 1750,
+  pushA: 1000, pushB: 1800,
   pullA: 2300, pullB: 4700,
   titleA: 4000, outA: 5200,
   dropA: 5200, dropRel: 5650, wipeA: 5850, wipeB: 6250, dropOut: 6450,
@@ -198,7 +198,8 @@ function makeStateAt(nSteps: number, landAt: number[]) {
     };
     return {
       t, beat, cam, zoom: Math.round((cam.D / POSTER_D) * 100),
-      tone: clamp((t - T.toneA) / (T.toneB - T.toneA)),
+      // the film opens already printed, so the raw photo never shows
+      tone: 1,
       steps, final, card, json, drop, press,
       chip: spring(t - T.chipA, 200, 24) * clamp((t - T.chipA) / 200), mark: clamp((t - T.markA) / 400),
       grain: Math.floor((t / 1000) * GRAIN_FPS) % GRAIN_N,
@@ -310,8 +311,10 @@ export async function runFilm(deps: FilmDeps): Promise<void> {
   const finalLv = lvl(renderExact(tx, hero, FW, FH, subject), FW, FH);
 
   // press close-up: about 400% of the poster, shown at 1:1 and panned across the face
-  const PW = Math.round(POSTER_D * aspect * 4), PH = Math.round(PW / aspect);
+  // at least as wide as the frame plus the pan, so a narrow portrait never leaves an empty strip at the edge
   const PAN = 360;
+  const PW = Math.max(Math.round(POSTER_D * aspect * 4), W + PAN), PH = Math.round(PW / aspect);
+  const PZOOM = Math.round((PW / (POSTER_D * aspect)) * 100);
   const eyes = subject?.eyes;
   const fcx = eyes ? (eyes[0][0] + eyes[1][0]) / 2 : 0.52, fcy = eyes ? (eyes[0][1] + eyes[1][1]) / 2 + 0.035 : 0.31;
   const px0 = Math.round(clamp(fcx * PW - (W + PAN) / 2, 0, PW - W - PAN));
@@ -334,7 +337,7 @@ export async function runFilm(deps: FilmDeps): Promise<void> {
   // type
   const zoom = h('div', { class: 'zoom mono' }, h('b', null, '100%'), h('span', null, steps[0]?.names.at(-1) ?? 'Halftone'));
   const titleEl = h('div', { class: 'title' }, ...HERO.split(' ').flatMap((wd, i) => [i ? ' ' : '', h('span', null, wd)]));
-  const fileEl = h('div', { class: 'file mono' }, h('i'), 'vogue-collage.json');
+  const fileEl = h('div', { class: 'file mono' }, h('i'), 'photomontage.json');
   const listItems = steps.flatMap((s) => s.names).map((n, i) => h('div', null, h('em', null, String(i + 1).padStart(2, '0')), n));
   const itemStep = steps.flatMap((s, k) => s.names.map(() => k));
   const list = h('div', { class: 'list' }, ...listItems);
@@ -345,12 +348,12 @@ export async function runFilm(deps: FilmDeps): Promise<void> {
   const txWrap = h('div', { class: 'txwrap' }, txCard);
   const card3d = h('div', { class: 'card3d' }, plainCard, txWrap);
   const cardHost = h('div', { class: 'card-host' }, card3d);
-  const json = h('div', { class: 'json mono' }, h('i'), 'vogue-collage.json');
+  const json = h('div', { class: 'json mono' }, h('i'), 'photomontage.json');
 
   const pressPlate = h('div', { class: 'plate' }, pressCv);
   const pressEl = h('div', { class: 'press' }, pressPlate);
-  const pressLabel = h('div', { class: 'press-label mono' }, MACRO_LOOK, h('span', null, '400%'));
-  const chip = h('div', { class: 'json mono chip' }, h('i'), 'vogue-collage.json');
+  const pressLabel = h('div', { class: 'press-label mono' }, MACRO_LOOK, h('span', null, `${PZOOM}%`));
+  const chip = h('div', { class: 'json mono chip' }, h('i'), 'photomontage.json');
   const mark = h('div', { class: 'wordmark' }, h('i'), 'texturize');
   const grains = grainPlates(GRAIN_N, W / 2, H / 2);
   const grainEl = h('div', { class: 'grain' }, ...grains);
@@ -397,7 +400,8 @@ export async function runFilm(deps: FilmDeps): Promise<void> {
     const posterVis = t < T.lpIn || t >= T.lpOut;
     // poster levels
     const Dn = cam.D;
-    const l0 = s.tone * clamp((Dn - 3400) / 800);
+    // the large halftone level carries the opening push, then hands over to the build steps on the pull
+    const l0 = s.tone * (t < T.pullA ? 1 : clamp((Dn - 3400) / 800));
     const topStep = s.steps.reduce((k, v, i) => (v >= 1 ? i : k), -1);
     place(plain, cam, posterVis && s.tone < 1 ? 1 : 0);
     stepLv.forEach((l, k) => place(l, cam, posterVis && s.tone >= 1 && s.final < 1 && k >= topStep && l0 < 1 ? (k === 0 ? 1 : s.steps[k]) : 0));
@@ -407,7 +411,7 @@ export async function runFilm(deps: FilmDeps): Promise<void> {
     // zoom readout
     zoom.style.opacity = (clamp((t - 300) / 300) * (1 - clamp((t - T.titleA + 200) / 300))).toFixed(3);
     (zoom.firstChild as HTMLElement).textContent = `${s.zoom}%`;
-    (zoom.lastChild as HTMLElement).textContent = t < T.toneA ? 'Photo' : (steps[0]?.names.at(-1) ?? 'Halftone');
+    (zoom.lastChild as HTMLElement).textContent = steps[0]?.names.at(-1) ?? 'Halftone';
     // title, file, list
     const exit = inOut(prog(t, T.outA, T.outA + 400));
     const hideTitle = t >= T.outA + 400;

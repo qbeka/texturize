@@ -65,12 +65,12 @@ async function main() {
     tx.renderPixels(bench, { width: bw, height: bh });
     const readback = performance.now() - t0;
     const big: number[] = [];
-    const vogue = presetByName('Vogue Collage')!;
-    await tx.loadTextures(vogue);
-    tx.renderTimed(vogue, { width: bw, height: bh });
-    for (let i = 0; i < 6; i++) big.push(tx.renderTimed(vogue, { width: bw, height: bh }));
+    const hero = presetByName('Photomontage')!;
+    await tx.loadTextures(hero);
+    tx.renderTimed(hero, { width: bw, height: bh });
+    for (let i = 0; i < 6; i++) big.push(tx.renderTimed(hero, { width: bw, height: bh }));
     const t1 = performance.now();
-    const px8 = tx.renderPixels(vogue, { width: 7680, height: 4320 });
+    const px8 = tx.renderPixels(hero, { width: 7680, height: 4320 });
     const eightK = performance.now() - t1;
     const sorted = (a: number[]) => [...a].sort((x, y) => x - y);
     const gl = tx.gl;
@@ -80,7 +80,7 @@ async function main() {
       median: +sorted(runs)[6].toFixed(1), min: +sorted(runs)[0].toFixed(1), max: +sorted(runs)[11].toFixed(1),
       readbackMs: +readback.toFixed(1),
       batch10PerFrameMs: +batch10.toFixed(1),
-      vogue11Median: +sorted(big)[3].toFixed(1),
+      heroMedian: +sorted(big)[3].toFixed(1),
       eightK: { size: `${px8.width}x${px8.height}`, ms: +eightK.toFixed(1) },
       renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
     };

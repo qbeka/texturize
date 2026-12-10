@@ -46,8 +46,8 @@ test('no two library looks are near-duplicates (SSIM < 0.9)', async ({ page }) =
   expect(r.max.ssim, `${r.max.a} vs ${r.max.b}`).toBeLessThan(0.9);
 });
 
-test('subject detection anchors the eye strip on a face', async ({ page }) => {
-  await page.goto(`/lab.html?w=400&preset=Vogue%20Collage&img=${portraitUrl()}&subject=1`);
+test('subject detection finds the face and both eyes', async ({ page }) => {
+  await page.goto(`/lab.html?w=400&preset=Photomontage&img=${portraitUrl()}&subject=1`);
   await waitGlobal(page, '__labDone', 120_000);
   const s = await page.evaluate(() => (window as unknown as { __subject: { face?: unknown; eyes?: number[][] } }).__subject);
   expect(s.face).toBeTruthy();

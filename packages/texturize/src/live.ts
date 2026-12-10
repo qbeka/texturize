@@ -209,6 +209,8 @@ export function texturize(el: HTMLElement, presetIn: Preset | string, opts: Live
     const parts: HTMLElement[] = [];
     preset.layers.forEach((l, i) => {
       if (!l.enabled || l.type !== 'cutout') return;
+      // an offset slice slips the print itself, which on live UI would mean moving text, so it stays in the canvas modes
+      if (l.params.effect === 'offset') return;
       const p = { ...(l.params as Record<string, unknown>) };
       if (keep.length && !placeClear(p, r.width, r.height, keep)) return; // nowhere clear: leave it out
       parts.push(...cutoutElements(p, r.width, r.height, mix32(preset.seed, i, l.seed ?? 0), l.opacity));

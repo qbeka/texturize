@@ -5,17 +5,14 @@ type Raw = { name: string; seed: number; loop?: { fps: number; frames: number };
 
 const RAW: Raw[] = [
   {
-    name: 'Vogue Collage',
+    // a photomontage in two inks: a flat red disc set behind the head and one clean slice of the print slipped out of line
+    name: 'Photomontage',
     seed: 7,
     layers: [
       { type: 'duotone', params: { stops: ['#141313', '#77716b', '#f3eee4'], contrast: 1.35, mid: 0.04 } },
       { type: 'halftone', params: { mode: 'mono', cell: 4.2, angle: 45, gain: 0.1, rough: 0.45, contrast: 1.05, paper: '#f3eee4', ink: '#161514' } },
-      { type: 'cutout', name: 'Eye strip', params: { shape: 'strip', effect: 'invert', y: 0.315, h: 0.075, rotate: -3.5, edge: 0.55, shadow: 0.4, anchor: 'eyes' } },
-      { type: 'cutout', name: 'Red block', seed: 2, params: { shape: 'torn', effect: 'knockout', x: 0.16, y: 0.8, w: 0.22, h: 0.15, rotate: 5, color: '#e0332b', edge: 0.6, shadow: 0.3 } },
-      { type: 'lace', params: { texture: 'lace/lace-collar-black', mode: 'ink', region: 'left', coverage: 0.34, color: '#f6f2ea', feather: 0.3, scale: 0.8, avoidFace: true } },
-      { type: 'lace', name: 'Lace invert', seed: 3, params: { texture: 'lace/lace-needle-fragment', mode: 'invert', region: 'corner', coverage: 0.3, feather: 0.25, scale: 0.9, rotate: 20, avoidFace: true } },
-      { type: 'lines', params: { style: 'rules', color: '#e3242b', width: 2.2, count: 4, angle: -11, wobble: 0.35 } },
-      { type: 'lines', name: 'Circle', seed: 4, params: { style: 'circle', color: '#e3242b', width: 2.4, x: 0.56, y: 0.3, size: 0.36, angle: -8, wobble: 0.5, anchor: 'face' } },
+      { type: 'cutout', name: 'Disc', params: { shape: 'ellipse', effect: 'tint', x: 0.6, y: 0.28, w: 0.6, h: 0.6, rotate: 0, edge: 0.12, shadow: 0, color: '#e0332b', anchor: 'subject' } },
+      { type: 'cutout', name: 'Slice', seed: 2, enabled: false, params: { shape: 'rect', effect: 'offset', x: 0.6, y: 0.5, w: 0.085, h: 0.6, rotate: 1.6, edge: 0, shadow: 0.6, anchor: 'subject' } },
       { type: 'paper', params: { texture: 'paper/paper-cold-press', stock: 0.55, tooth: 0.5, fibre: 0.3, fold: 'half', foldDepth: 0.5, crease: 0.1 } },
       { type: 'grain', params: { amount: 0.28, size: 1.1, color: 0.05 } },
       { type: 'dust', params: { amount: 0.25, hairs: 0.2, scratches: 0.0 } },
@@ -112,9 +109,9 @@ const RAW: Raw[] = [
     seed: 101,
     loop: { fps: 12, frames: 24 },
     layers: [
-      { type: 'duotone', opacity: 0.25, params: { stops: ['#1a1714', '#8f7f6c', '#f7eedf'], contrast: 1.0 } },
-      { type: 'grain', params: { amount: 0.6, size: 1.3, color: 0.3, animate: true, halation: 0.7 } },
-      { type: 'dust', params: { amount: 0.3, hairs: 0.25, scratches: 0.35, tone: 'light', animate: true } },
+      { type: 'duotone', opacity: 0.5, params: { stops: ['#1d1814', '#8a7560', '#f8ecd6'], contrast: 1.12 } },
+      { type: 'grain', params: { amount: 1.0, size: 1.7, color: 0.5, animate: true, halation: 1.0 } },
+      { type: 'dust', params: { amount: 0.45, hairs: 0.35, scratches: 0.45, tone: 'light', animate: true } },
     ],
   },
   {

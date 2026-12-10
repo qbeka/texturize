@@ -47,8 +47,10 @@ vec3 separate(vec3 c) {
   vec3 cc = clamp((c - 0.5) * u_contrast + 0.5, 0.0, 1.0);
   float k = 1.0 - luma(cc);
   if (u_separation == SEPARATION_TONE) {
-    // duotone-style plates: the last ink carries the light half, the first the shadows
-    float lite = smoothstep(0.05, 0.75, k) * 0.9, dark = smoothstep(0.45, 1.0, k);
+    // duotone-style plates: the last ink carries the light half, the first the shadows. Midtones are
+    // darkened first (gamma 0.8 on luminance) and each drum is capped near 85% so faces keep their form.
+    float kt = 1.0 - pow(luma(cc), 1.25);
+    float lite = smoothstep(0.03, 0.62, kt) * 0.85, dark = smoothstep(0.3, 0.95, kt) * 0.85;
     if (u_inks_n == 1) return vec3(k, 0.0, 0.0);
     if (u_inks_n == 2) return vec3(dark, lite, 0.0);
     return vec3(dark, smoothstep(0.18, 0.8, k), lite);

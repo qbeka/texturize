@@ -108,8 +108,9 @@ const RAW: Raw[] = [
     seed: 101,
     loop: { fps: 12, frames: 24 },
     layers: [
-      { type: 'duotone', opacity: 0.5, params: { stops: ['#1d1814', '#8a7560', '#f8ecd6'], contrast: 1.12 } },
-      { type: 'grain', params: { amount: 1.0, size: 1.7, color: 0.5, animate: true, halation: 1.0 } },
+      // a cool colour-negative scan: teal shadows, warm skin, a hard toe and heavy colour grain
+      { type: 'duotone', opacity: 0.42, params: { stops: ['#04121a', '#4f7680', '#fff1dc'], contrast: 1.28 } },
+      { type: 'grain', params: { amount: 1.0, size: 2.0, color: 0.75, animate: true, halation: 1.0 } },
       { type: 'dust', params: { amount: 0.45, hairs: 0.35, scratches: 0.45, tone: 'light', animate: true } },
     ],
   },

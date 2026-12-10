@@ -34,6 +34,16 @@ describe('share codes', () => {
     expect('evil' in o).toBe(false);
     expect(o.headline!.length).toBeLessThanOrEqual(120);
   });
+
+  it('keep layer toggles and a face far inside a lens', () => {
+    const o = { ...POSTER_DEFAULTS, layers: { ...POSTER_DEFAULTS.layers, lenses: false } };
+    o.circles = [{ ...o.circles[0], dx: -1.2 }, o.circles[1]];
+    const back = decodePosterOptions(encodePosterOptions(o));
+    expect(back.layers!.lenses).toBe(false);
+    expect(back.layers!.pen).toBe(true);
+    expect(back.circles![0].dx).toBe(-1.2);
+    expect(sanitizePosterOptions({ layers: { grain: 'no', dots: false } }).layers).toEqual({ ...POSTER_DEFAULTS.layers, dots: false });
+  });
 });
 
 describe('layout', () => {
@@ -107,7 +117,7 @@ describe('cli', () => {
     const dir = mkdtempSync(join(tmpdir(), 'texturize-'));
     const out = join(dir, 'p.png');
     const photo = resolve(__dirname, '../../../../apps/web/public/photos/portrait-studio-short-hair.jpg');
-    await main(['poster', photo, '-o', out, '--width', '600', '--word', 'Heatwave', '--accent', '1d4fd8']);
+    await main(['poster', photo, '-o', out, '--width', '600', '--word', 'Heatwave', '--accent', '1d4fd8', '--off', 'tiles,grain']);
     const png = readFileSync(out);
     expect(png.readUInt32BE(16)).toBe(600);
     expect(png.readUInt32BE(20)).toBe(750);

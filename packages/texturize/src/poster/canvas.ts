@@ -41,13 +41,17 @@ export function rng(seed: number) {
   };
 }
 
-/** In-place separable box blur of a single-channel float image (three passes approximate a Gaussian). */
-export function blur(src: Float32Array, w: number, h: number, r: number, passes = 2): Float32Array {
+/**
+ * Separable box blur of a single-channel float image, as a generator that yields every few rows or
+ * columns so a caller can spread the work over frames. Two passes approximate a Gaussian.
+ */
+export function* blurSteps(src: Float32Array, w: number, h: number, r: number, passes = 2): Generator<void, Float32Array> {
   r = Math.max(0, Math.round(r));
   if (!r) return src;
   const tmp = new Float32Array(src.length);
-  let a = src, b = tmp;
+  const a = src, b = tmp;
   const inv = 1 / (2 * r + 1);
+  const band = Math.max(8, Math.floor(60000 / Math.max(w, h)));
   for (let p = 0; p < passes; p++) {
     for (let y = 0; y < h; y++) {
       const row = y * w;
@@ -57,6 +61,7 @@ export function blur(src: Float32Array, w: number, h: number, r: number, passes 
         b[row + x] = acc * inv;
         acc += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
       }
+      if (y % band === band - 1) yield;
     }
     for (let x = 0; x < w; x++) {
       let acc = 0;
@@ -65,9 +70,19 @@ export function blur(src: Float32Array, w: number, h: number, r: number, passes 
         a[y * w + x] = acc * inv;
         acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
       }
+      if (x % band === band - 1) yield;
     }
   }
   return a;
+}
+
+/** Run a step generator to the end and return its result. */
+export function finish<T>(g: Generator<void, T>): T {
+  for (;;) { const n = g.next(); if (n.done) return n.value; }
+}
+
+export function blur(src: Float32Array, w: number, h: number, r: number, passes = 2): Float32Array {
+  return finish(blurSteps(src, w, h, r, passes));
 }
 
 export function hexRgb(hex: string): [number, number, number] {

@@ -5,8 +5,8 @@
 //   poster.setPhoto(image, subject);
 //   poster.draw(canvas);                       // the finished poster at the canvas size
 //   poster.draw(canvas, { step: 6, t: 0.5 });  // halfway through the circles
-import { blur, ctx2d, defaultCreateCanvas, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas';
-import { drawFilet, drawScanMask, maskOf, relief, threadsOnly, tintLace } from './lace';
+import { blur, ctx2d, defaultCreateCanvas, finish, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas';
+import { drawFilet, drawScanMask, maskOf, reliefSteps, threadsOnly, tintLace } from './lace';
 import { damaskTile } from './damask';
 
 export type { CanvasLike, CreateCanvas, Source } from './canvas';
@@ -279,16 +279,46 @@ export class Poster {
     });
   }
 
-  private reliefLayer(W: number, H: number): { hi: CanvasLike; lo: CanvasLike } {
+  private reliefKey(W: number, H: number) {
     const o = this.options;
-    return this.memo('relief', `${W}x${H}:${o.lace}:${o.laceScale}:${o.seed}:${o.relief}:${this.cache.get('photo')?.key}`, () => {
-      const mask = this.laceMask(W, H);
-      const r = relief(this.create, maskOf(mask), W, H, Math.max(1, (1.1 * W) / 1000), o.relief);
-      // the lace was scaled over the person, so it ends where the backdrop starts
-      const sm = this.subjectMask(W, H);
-      for (const c of [r.hi, r.lo]) { const g = ctx2d(c); g.globalCompositeOperation = 'destination-in'; g.drawImage(img(sm), 0, 0); g.globalCompositeOperation = 'source-over'; }
-      return r;
-    });
+    this.photoLayer(W, H);
+    return `${W}x${H}:${o.lace}:${o.laceScale}:${o.seed}:${o.relief}:${this.cache.get('photo')?.key}`;
+  }
+
+  private *reliefSteps(W: number, H: number): Generator<void, { hi: CanvasLike; lo: CanvasLike }> {
+    const mask = this.laceMask(W, H);
+    yield;
+    const r = yield* reliefSteps(this.create, maskOf(mask), W, H, Math.max(1, (1.1 * W) / 1000), this.options.relief);
+    // the lace was scaled over the person, so it ends where the backdrop starts
+    const sm = this.subjectMask(W, H);
+    for (const c of [r.hi, r.lo]) { const g = ctx2d(c); g.globalCompositeOperation = 'destination-in'; g.drawImage(img(sm), 0, 0); g.globalCompositeOperation = 'source-over'; }
+    return r;
+  }
+
+  private reliefLayer(W: number, H: number): { hi: CanvasLike; lo: CanvasLike } {
+    return this.memo('relief', this.reliefKey(W, H), () => finish(this.reliefSteps(W, H)));
+  }
+
+  /**
+   * Build every cached layer for a size a little at a time. Step through it between frames (for
+   * example a few milliseconds per frame) so the first draw of each step never stalls an animation.
+   */
+  *warm(W: number, H: number): Generator<void, void> {
+    this.photoLayer(W, H); yield;
+    this.subjectMask(W, H); yield;
+    this.laceMask(W, H); yield;
+    const rk = this.reliefKey(W, H);
+    if (this.cache.get('relief')?.key !== rk) { const v = yield* this.reliefSteps(W, H); this.cache.set('relief', { key: rk, v }); }
+    yield;
+    this.dotLayer(W, H); yield;
+    const gk = this.grainKey(W, H);
+    if (this.cache.get('grain')?.key !== gk) { const v = yield* this.grainSteps(W, H); this.cache.set('grain', { key: gk, v }); }
+    yield;
+    const L = this.layout(W, H);
+    this.tile(L.tiles[0].w);
+    const mk = this.cache.get('mask')!.key, mask = this.laceMask(W, H);
+    this.memo('laceTint', mk, () => tintLace(this.create, mask)); yield;
+    this.memo('laceThreads', mk, () => threadsOnly(this.create, mask));
   }
 
   /** Fine dots, a halftone that only lands on the skin and not on the white backdrop. */
@@ -319,29 +349,35 @@ export class Poster {
     });
   }
 
-  private grainLayer(W: number, H: number): CanvasLike {
-    return this.memo('grain', `${W}x${H}:${this.options.seed}`, () => {
-      const c = this.create(W, H), g = ctx2d(c);
-      // grey paper: per-pixel tooth, a slow blotch and short fibres, centred a little under mid grey
-      const im = g.createImageData(W, H), d = im.data;
-      const r = rng(this.options.seed * 7 + 1);
-      const bw = Math.ceil(W / 48) + 2, bh = Math.ceil(H / 48) + 2;
-      const blot = Float32Array.from({ length: bw * bh }, () => r() - 0.5);
-      for (let y = 0; y < H; y++) {
-        const by = y / 48, y0 = Math.floor(by), fy = by - y0;
-        for (let x = 0; x < W; x++) {
-          const bx = x / 48, x0 = Math.floor(bx), fx = bx - x0;
-          const a = blot[y0 * bw + x0], b = blot[y0 * bw + x0 + 1], cc = blot[(y0 + 1) * bw + x0], dd = blot[(y0 + 1) * bw + x0 + 1];
-          const slow = a + (b - a) * fx + (cc - a + (a - b - cc + dd) * fx) * fy;
-          const n = (r() + r() + r() - 1.5) * 0.9;
-          const v = 122 + n * 78 + slow * 30;
-          const o = (y * W + x) * 4;
-          d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
-        }
+  private grainKey(W: number, H: number) { return `${W}x${H}:${this.options.seed}`; }
+
+  private *grainSteps(W: number, H: number): Generator<void, CanvasLike> {
+    const c = this.create(W, H), g = ctx2d(c);
+    // grey paper: per-pixel tooth and a slow blotch, centred a little under mid grey
+    const im = g.createImageData(W, H), d = im.data;
+    const r = rng(this.options.seed * 7 + 1);
+    const bw = Math.ceil(W / 48) + 2, bh = Math.ceil(H / 48) + 2;
+    const blot = Float32Array.from({ length: bw * bh }, () => r() - 0.5);
+    const band = Math.max(8, Math.floor(80000 / W));
+    for (let y = 0; y < H; y++) {
+      const by = y / 48, y0 = Math.floor(by), fy = by - y0;
+      for (let x = 0; x < W; x++) {
+        const bx = x / 48, x0 = Math.floor(bx), fx = bx - x0;
+        const a = blot[y0 * bw + x0], b = blot[y0 * bw + x0 + 1], cc = blot[(y0 + 1) * bw + x0], dd = blot[(y0 + 1) * bw + x0 + 1];
+        const slow = a + (b - a) * fx + (cc - a + (a - b - cc + dd) * fx) * fy;
+        const n = (r() + r() + r() - 1.5) * 0.9;
+        const v = 122 + n * 78 + slow * 30;
+        const o = (y * W + x) * 4;
+        d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
       }
-      g.putImageData(im, 0, 0);
-      return c;
-    });
+      if (y % band === band - 1) yield;
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+
+  private grainLayer(W: number, H: number): CanvasLike {
+    return this.memo('grain', this.grainKey(W, H), () => finish(this.grainSteps(W, H)));
   }
 
   private tile(px: number): CanvasLike {
@@ -436,40 +472,53 @@ export class Poster {
     g.restore();
   }
 
-  private drawBrows(g: Ctx, W: number, H: number, t: number) {
+  /** The two pen strokes over the brows, each from its inner end to its outer end, in artboard px. */
+  browLines(W: number, H: number): [[number, number], [number, number]][] {
     const fr = this.framing(W, H);
     const f = this.subject.face ?? { x: 0.3, y: 0.2, w: 0.4, h: 0.3 };
     const eyes = this.subject.eyes ?? [[f.x + f.w * 0.32, f.y + f.h * 0.42], [f.x + f.w * 0.68, f.y + f.h * 0.42]];
     const [a, b] = eyes.map(([x, y]) => fr.map(x, y));
     const ex = b[0] - a[0], ey = b[1] - a[1], d = Math.hypot(ex, ey) || 1;
     const ax = ex / d, ay = ey / d, nx = ay, ny = -ax; // n points up the face
+    return ([[-1, a], [1, b]] as const).map(([side, eye]) => [
+      [eye[0] - side * ax * d * 0.2 + nx * d * 0.3, eye[1] - side * ay * d * 0.2 + ny * d * 0.3],
+      [eye[0] + side * ax * d * 0.48 + nx * d * 0.5, eye[1] + side * ay * d * 0.48 + ny * d * 0.5],
+    ]);
+  }
+
+  private drawBrows(g: Ctx, W: number, H: number, t: number) {
+    const lines = this.browLines(W, H);
+    const [[i0, o0], [i1]] = lines;
+    void i1;
+    const d = Math.hypot(o0[0] - i0[0], o0[1] - i0[1]) / 0.72;
     const r = rng(this.options.seed * 13 + 3);
     const width = Math.max(1.2, d * 0.035);
     g.save();
     g.fillStyle = this.options.accent;
     g.globalAlpha = 0.94;
-    // left stroke rises outward from the nose, then the right; each draws in its half of t
-    for (const [side, eye] of [[-1, a], [1, b]] as const) {
-      const local = clamp(side < 0 ? t / 0.5 : (t - 0.5) / 0.5);
-      if (local <= 0) continue;
-      const inner = [eye[0] - side * ax * d * 0.2 + nx * d * 0.3, eye[1] - side * ay * d * 0.2 + ny * d * 0.3];
-      const outer = [eye[0] + side * ax * d * 0.48 + nx * d * 0.5, eye[1] + side * ay * d * 0.48 + ny * d * 0.5];
+    // left stroke first, then the right; each draws in its half of t
+    lines.forEach(([inner, outer], k) => {
+      const local = clamp(k === 0 ? t / 0.5 : (t - 0.5) / 0.5);
+      if (local <= 0) return;
+      const tx0 = outer[0] - inner[0], ty0 = outer[1] - inner[1], tl0 = Math.hypot(tx0, ty0) || 1;
+      // bow up, away from the eye
+      let nx = ty0 / tl0, ny = -tx0 / tl0;
+      if (ny > 0) { nx = -nx; ny = -ny; }
       const bow = d * 0.05;
       const n = 24, pts: [number, number, number][] = [];
       for (let i = 0; i <= n * local; i++) {
         const s = i / n;
-        const x = inner[0] + (outer[0] - inner[0]) * s + nx * bow * Math.sin(Math.PI * s) + (r() - 0.5) * d * 0.006;
-        const y = inner[1] + (outer[1] - inner[1]) * s + ny * bow * Math.sin(Math.PI * s) + (r() - 0.5) * d * 0.006;
+        const x = inner[0] + tx0 * s + nx * bow * Math.sin(Math.PI * s) + (r() - 0.5) * d * 0.006;
+        const y = inner[1] + ty0 * s + ny * bow * Math.sin(Math.PI * s) + (r() - 0.5) * d * 0.006;
         // felt tip: full in the run, thinner where it lands and lifts
         pts.push([x, y, width * (0.55 + 0.45 * Math.sin(Math.PI * clamp(s * 1.15))) * (0.9 + r() * 0.2)]);
       }
-      if (pts.length < 2) continue;
+      if (pts.length < 2) return;
       g.beginPath();
       for (let i = 0; i < pts.length; i++) {
         const [x, y, w] = pts[i], [x2, y2] = pts[Math.min(pts.length - 1, i + 1)], [x1, y1] = pts[Math.max(0, i - 1)];
         const tx = x2 - x1, ty = y2 - y1, tl = Math.hypot(tx, ty) || 1;
-        const px = (-ty / tl) * w / 2, py = (tx / tl) * w / 2;
-        if (i) g.lineTo(x + px, y + py); else g.moveTo(x + px, y + py);
+        if (i) g.lineTo(x - (ty / tl) * w / 2, y + (tx / tl) * w / 2); else g.moveTo(x - (ty / tl) * w / 2, y + (tx / tl) * w / 2);
       }
       for (let i = pts.length - 1; i >= 0; i--) {
         const [x, y, w] = pts[i], [x2, y2] = pts[Math.min(pts.length - 1, i + 1)], [x1, y1] = pts[Math.max(0, i - 1)];
@@ -477,7 +526,7 @@ export class Poster {
         g.lineTo(x + (ty / tl) * w / 2, y - (tx / tl) * w / 2);
       }
       g.closePath(); g.fill();
-    }
+    });
     g.restore();
   }
 

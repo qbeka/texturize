@@ -2,7 +2,7 @@
 // blocks, like the scan in the reference), or any lace scan the user brings. Both end up as a thread
 // mask (1 = thread), and the mask becomes an emboss: the lace layer at 0% fill with a bevel, so only
 // its relief stays on the skin.
-import { blur, ctx2d, img, rng, sizeOf, type CanvasLike, type CreateCanvas, type Source } from './canvas';
+import { blurSteps, ctx2d, finish, img, rng, sizeOf, type CanvasLike, type CreateCanvas, type Source } from './canvas';
 import { ornament } from './damask';
 
 /**
@@ -143,12 +143,14 @@ export function threadsOnly(create: CreateCanvas, mask: CanvasLike, thread = [23
  * Emboss a thread mask: a bevel lit from the top left, as a layer style does it. Returns a highlight
  * layer (white, for screen) and a shadow layer (warm dark, for multiply), so the relief vanishes on a
  * white backdrop the way a 0% fill layer's bevel does. `soft` is the bevel size in px; `strength` 0..1.
+ * A generator, so the work can be spread over frames; relief() runs it in one go.
  */
-export function relief(create: CreateCanvas, mask: Float32Array, w: number, h: number, soft: number, strength: number): { hi: CanvasLike; lo: CanvasLike } {
+export function* reliefSteps(create: CreateCanvas, mask: Float32Array, w: number, h: number, soft: number, strength: number): Generator<void, { hi: CanvasLike; lo: CanvasLike }> {
   // fine bevel on each thread plus a broad dome over solid blocks, so motifs read as raised shapes
-  const hgt = blur(Float32Array.from(mask), w, h, soft, 2);
-  const dome = blur(Float32Array.from(mask), w, h, soft * 4, 2);
+  const hgt = yield* blurSteps(Float32Array.from(mask), w, h, soft, 2);
+  const dome = yield* blurSteps(Float32Array.from(mask), w, h, soft * 4, 2);
   for (let i = 0; i < hgt.length; i++) hgt[i] = hgt[i] * 0.6 + dome[i] * 1.1;
+  yield;
   const hi = create(w, h), lo = create(w, h);
   const hg = ctx2d(hi), lg = ctx2d(lo);
   const hd = hg.createImageData(w, h), ld = lg.createImageData(w, h);
@@ -156,16 +158,24 @@ export function relief(create: CreateCanvas, mask: Float32Array, w: number, h: n
   const k = 5 * Math.max(1, soft);
   const lx = -0.7071, ly = -0.7071;
   for (let i = 0; i < w * h; i++) { const o = i * 4; H[o] = 255; H[o + 1] = 251; H[o + 2] = 246; L[o] = 92; L[o + 1] = 48; L[o + 2] = 34; }
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    const i = y * w + x;
-    const gx = (hgt[i + 1] - hgt[i - 1]) * 0.5, gy = (hgt[i + w] - hgt[i - w]) * 0.5;
-    // facing the light means the surface rises away from it
-    const s = (gx * lx + gy * ly) * -k;
-    const o = i * 4 + 3;
-    if (s >= 0) H[o] = Math.min(255, (Math.min(1, s) * 0.85 + mask[i] * 0.16) * strength * 255);
-    else L[o] = Math.min(255, Math.min(1, -s) * 0.6 * strength * 255);
+  const band = Math.max(8, Math.floor(60000 / w));
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx = (hgt[i + 1] - hgt[i - 1]) * 0.5, gy = (hgt[i + w] - hgt[i - w]) * 0.5;
+      // facing the light means the surface rises away from it
+      const s = (gx * lx + gy * ly) * -k;
+      const o = i * 4 + 3;
+      if (s >= 0) H[o] = Math.min(255, (Math.min(1, s) * 0.85 + mask[i] * 0.16) * strength * 255);
+      else L[o] = Math.min(255, Math.min(1, -s) * 0.6 * strength * 255);
+    }
+    if (y % band === 0) yield;
   }
   hg.putImageData(hd, 0, 0);
   lg.putImageData(ld, 0, 0);
   return { hi, lo };
+}
+
+export function relief(create: CreateCanvas, mask: Float32Array, w: number, h: number, soft: number, strength: number) {
+  return finish(reliefSteps(create, mask, w, h, soft, strength));
 }

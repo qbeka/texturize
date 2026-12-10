@@ -166,7 +166,7 @@ export class App {
       this.thumbs.push(cv);
       grid.append(h('button', { class: 'card', 'aria-pressed': String(i === this.presetIndex), style: { '--ar': ar } as unknown as Partial<CSSStyleDeclaration>, onclick: () => this.pickPreset(i) },
         h('div', { class: 'thumb' }, cv),
-        h('span', { class: 'name' }, p.name)));
+        h('span', { class: 'name', title: p.name }, p.name)));
     });
     pane.replaceChildren(samples, h('div', { class: 'sep' }), grid);
     grid.querySelectorAll<HTMLElement>('.card').forEach((c) => c.style.setProperty('--ar', ar));

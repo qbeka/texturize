@@ -1,0 +1,44 @@
+{
+  "name": "texturize",
+  "version": "0.1.0",
+  "description": "A WebGL2 print-texture layer stack for photos and live UI.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./subject": {
+      "types": "./dist/subject.d.ts",
+      "import": "./dist/subject.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js"
+    },
+    "./textures/*": "./textures/*"
+  },
+  "files": [
+    "dist",
+    "textures"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.3.0"
+  }
+}

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><title>card</title><link rel="icon" href="data:,"/></head>
+<body style="margin:0;background:#f4f3f0;display:grid;place-items:center;width:600px;height:640px">
+<div id="c" class="uicard"></div>
+<script type="module">
+import '@fontsource-variable/inter'; import '@fontsource-variable/geist-mono';
+import { CARD_CSS, CARD_HTML } from '/src/ui-card.ts';
+const s = document.createElement('style'); s.textContent = CARD_CSS; document.head.append(s);
+document.getElementById('c').innerHTML = CARD_HTML;
+document.fonts.ready.then(() => { window.__ready = true; });
+</script></body></html>

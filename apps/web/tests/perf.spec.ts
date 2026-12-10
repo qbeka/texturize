@@ -1,0 +1,52 @@
+import { test, expect } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { waitGlobal, watchConsole, ROOT } from './helpers';
+
+const out: Record<string, unknown> = {};
+
+test('4K render with a 5-layer stack', async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.goto('/lab.html?bench=1');
+  const r = await waitGlobal<{ median: number; readbackMs: number }>(page, '__labDone');
+  out.engine = r;
+  expect(r.median).toBeLessThan(100);
+  expect(errors).toEqual([]);
+});
+
+test('live UI overlay frame cost', async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 1100 });
+  await page.goto('/bench-live.html');
+  const r = await waitGlobal<{ baseline: { meanMs: number; over20: number }; textured: { meanMs: number; over20: number } }>(page, '__bench', 60_000);
+  out.live = r;
+  expect(r.textured.meanMs).toBeLessThan(r.baseline.meanMs + 1);
+  expect(r.textured.over20).toBeLessThanOrEqual(r.baseline.over20 + 2);
+});
+
+test('app UI motion holds 60fps (tabs, layer expand, preset switch)', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __app?: { thumbs: () => boolean } }).__app?.thumbs(), null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as { __iv: number[]; __run: boolean };
+    w.__iv = []; w.__run = true;
+    let last = 0;
+    const step = (t: number) => { if (last) w.__iv.push(t - last); last = t; if (w.__run) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('l'); await page.waitForTimeout(250);
+    await page.keyboard.press('['); await page.waitForTimeout(300);
+    await page.keyboard.press('['); await page.waitForTimeout(300);
+    await page.keyboard.press('g'); await page.waitForTimeout(250);
+    await page.keyboard.press(String(i + 2)); await page.waitForTimeout(300);
+  }
+  const iv = await page.evaluate(() => { const w = window as unknown as { __iv: number[]; __run: boolean }; w.__run = false; return w.__iv; });
+  const s = [...iv].sort((a, b) => a - b);
+  const r = { frames: iv.length, meanMs: +(iv.reduce((a, b) => a + b, 0) / iv.length).toFixed(2), p95Ms: +s[Math.floor(s.length * 0.95)].toFixed(2), over20: iv.filter((x) => x > 20).length, maxMs: +s[s.length - 1].toFixed(1) };
+  out.uiMotion = r;
+  expect(r.meanMs).toBeLessThan(18);
+});
+
+test.afterAll(() => {
+  writeFileSync(resolve(ROOT, 'tests/perf.json'), JSON.stringify({ date: new Date().toISOString(), ...out }, null, 2));
+});

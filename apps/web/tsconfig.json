@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "texturize": ["../../packages/texturize/src/index.ts"],
+      "texturize/element": ["../../packages/texturize/src/element.ts"],
+      "texturize/internal": ["../../packages/texturize/src/internal.ts"],
+      "texturize/subject": ["../../packages/texturize/src/subject.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

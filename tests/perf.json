@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-10T04:56:44.101Z",
+  "engine": {
+    "size": "3840x2160",
+    "layers": 5,
+    "runs": [
+      12.8,
+      12.1,
+      11.7,
+      12.1,
+      12.2,
+      12.3,
+      11.9,
+      12.1,
+      12.2,
+      11.9,
+      12.2,
+      12
+    ],
+    "median": 12.1,
+    "min": 11.7,
+    "max": 12.8,
+    "readbackMs": 199.6,
+    "batch10PerFrameMs": 11.7,
+    "vogue11Median": 19.8,
+    "eightK": {
+      "size": "7680x4320",
+      "ms": 1085.7
+    },
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
+  },
+  "live": {
+    "preset": "Vogue Collage",
+    "cards": 6,
+    "cardSize": "464x448",
+    "dpr": 1,
+    "baseline": {
+      "frames": 181,
+      "meanMs": 16.67,
+      "p95Ms": 16.7,
+      "over20": 0,
+      "scriptMs": 0.007
+    },
+    "textured": {
+      "frames": 181,
+      "meanMs": 16.67,
+      "p95Ms": 16.8,
+      "over20": 0,
+      "scriptMs": 0.006
+    },
+    "plateSetupMs": 202,
+    "plateRenderMsPerCard": [
+      14.9,
+      11.1,
+      11.3,
+      12.7,
+      11,
+      10.9
+    ],
+    "cycleDrawMs": 0
+  },
+  "uiMotion": {
+    "frames": 255,
+    "meanMs": 16.67,
+    "p95Ms": 16.7,
+    "over20": 0,
+    "maxMs": 16.8
+  }
+}

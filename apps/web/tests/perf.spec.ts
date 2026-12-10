@@ -61,7 +61,7 @@ test('the workspace build holds 60fps from the first frame to the reveal', async
     };
     requestAnimationFrame(step);
   });
-  await page.goto('/');
+  await page.goto('/?demo');
   await page.waitForFunction(() => (window as unknown as { __ws?: { progress(): number } }).__ws?.progress() === 12, null, { timeout: 40_000 });
   const { iv, steps } = await page.evaluate(() => { const w = window as unknown as { __iv: number[]; __steps: number[] }; return { iv: w.__iv, steps: w.__steps }; });
   // from the first frame the build is on screen; the frames before the module loads are not ours

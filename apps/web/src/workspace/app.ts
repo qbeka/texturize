@@ -1,7 +1,7 @@
 // The workspace: a dark artboard with mm rulers where the poster builds itself step by step, then
 // stays editable. Drop a photo and the build runs again on it.
 import {
-  Poster, POSTER_DEFAULTS, POSTER_PRINT, POSTER_STEPS, drawFilet, encodePosterOptions, decodePosterOptions,
+  Poster, POSTER_DEFAULTS, POSTER_PRINT, POSTER_STEPS, drawFilet, encodePosterOptions, decodePosterOptions, guessFace,
   type PosterOptions, type PosterSubject, type CanvasLike,
 } from 'texturize/poster';
 import { detectSubject } from 'texturize/subject';
@@ -31,12 +31,17 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, 
   return e;
 }
 
-function toast(text: string) {
+function toast(text: string, ms = 1800) {
   document.querySelector('.toast')?.remove();
   const t = h('div', { class: 'toast', role: 'status' }, text);
   document.body.append(t);
-  setTimeout(() => t.remove(), 1800);
+  setTimeout(() => t.remove(), ms);
 }
+
+/** Photos past this many pixels on the long side are scaled down on import: the print needs far less. */
+const MAX_SIDE = 4096;
+type Face = NonNullable<PosterSubject['face']>;
+type FaceMode = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w';
 
 function download(blob: Blob, name: string) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
@@ -71,6 +76,16 @@ export class Workspace implements TuneHost {
   private photoThumb = '';
   private laceThumbs = new Map<string, string>();
   private abMode: 'A' | 'B' = 'B';
+  /** `?demo` plays the reel's build with a cursor; the product opens straight on the poster. */
+  private readonly isDemo: boolean;
+  private stage: 'start' | 'edit' | 'face' = 'start';
+  private busy = false;
+  private photoSrc: CanvasImageSource | null = null;
+  private subject: PosterSubject = {};
+  private startEl!: HTMLElement;
+  private faceBar!: HTMLElement;
+  private faceBox: Face = { x: 0.3, y: 0.2, w: 0.4, h: 0.3 };
+  private faceDrag: null | { mode: FaceMode; x: number; y: number; start: Face } = null;
 
   // editing
   private sel = 0;
@@ -88,14 +103,21 @@ export class Workspace implements TuneHost {
   constructor(root: HTMLElement) {
     const q = new URLSearchParams(location.search);
     const shared = q.get('p') ? decodePosterOptions(q.get('p')!) : {};
+    this.isDemo = q.has('demo');
     this.poster = new Poster({ options: shared });
     this.makeFiletThumb();
     this.build(root);
-    void this.loadPhotoUrl(DEFAULT_PHOTO, 'portrait', BAKED[DEFAULT_PHOTO]);
-    const still = q.has('still') || reduced();
+    void this.loadPhotoUrl(DEFAULT_PHOTO, 'sample', BAKED[DEFAULT_PHOTO]).then(() => {
+      if (!this.isDemo && q.has('sample')) this.trySample();
+      // load the face detector while the page is idle, so a dropped photo doesn't wait for it
+      if (!this.isDemo) setTimeout(() => { if (this.photoSrc) void this.detect(this.photoSrc as HTMLImageElement); }, 600);
+    });
+    const still = !this.isDemo || q.has('still') || reduced();
     const start = q.get('step');
     this.p = still ? STEPS : start ? clamp(Number(start), 0, STEPS) : 0;
     this.play = !still && !start;
+    this.stage = this.isDemo ? 'edit' : 'start';
+    this.applyStage();
     this.t0 = performance.now(); this.p0 = this.p;
     if (q.get('p')) void this.ensureLace(this.poster.options.lace);
     void document.fonts.ready.then(() => { this.dirty = true; });
@@ -129,6 +151,17 @@ export class Workspace implements TuneHost {
     const ov = h('div', { class: 'ov', 'aria-hidden': 'true' });
     this.dropzone = h('div', { class: 'dropzone' }, 'Drop a photo');
     this.tune = new Tune(this);
+    const target = h('button', { class: 'target', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b class="fine">Drop your photo</b><span class="fine">or click to choose one</span><b class="touch">Choose a photo</b>' });
+    target.addEventListener('click', () => this.openPhoto());
+    const sample = h('button', { class: 'btn' }, 'Try with sample');
+    sample.addEventListener('click', () => this.trySample());
+    this.startEl = h('section', { class: 'start', 'aria-label': 'Start' }, target, sample);
+    const done = h('button', { class: 'btn primary' }, 'Done');
+    done.addEventListener('click', () => this.endFace(true));
+    const cancel = h('button', { class: 'btn' }, 'Cancel');
+    cancel.addEventListener('click', () => this.endFace(false));
+    this.faceBar = h('section', { class: 'facebar', role: 'dialog', 'aria-label': 'Place the face' }, h('p', {}, 'Drag the box onto the face, or onto whatever the lenses should hold'), h('div', { class: 'row' }, cancel, done));
+    this.faceBar.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.ws = h('main', { class: 'ws' }, h('div', { class: 'ruler x' }, rx), h('div', { class: 'ruler y' }, ry), rc, this.boardEl, this.curtain, ov, this.dropzone, this.tune.pill);
     const wsWrap = h('div', { style: 'display:contents' }, this.ws);
     root.replaceChildren(h('div', { class: 'page' }, top, wsWrap));
@@ -137,6 +170,8 @@ export class Workspace implements TuneHost {
       const narrow = innerWidth < 760;
       const want = narrow ? root.firstElementChild! : this.ws;
       if (this.tune.el.parentElement !== want) want.append(this.tune.el);
+      if (this.startEl.parentElement !== want) want.append(this.startEl);
+      if (this.faceBar.parentElement !== want) want.append(this.faceBar);
     };
     place();
     addEventListener('resize', place);
@@ -211,7 +246,8 @@ export class Workspace implements TuneHost {
 
   private async detect(src: HTMLImageElement | ImageBitmap): Promise<PosterSubject> {
     try {
-      return await detectSubject(src, { wasmBase: '/mediapipe', modelBase: '/models' });
+      const timeout = new Promise<PosterSubject>((r) => setTimeout(() => r({}), 12_000));
+      return await Promise.race([detectSubject(src, { wasmBase: '/mediapipe', modelBase: '/models' }), timeout]);
     } catch {
       return {};
     }
@@ -219,6 +255,8 @@ export class Workspace implements TuneHost {
 
   private setPhoto(src: HTMLImageElement | ImageBitmap, name: string, subject: PosterSubject) {
     this.poster.setPhoto(src, subject);
+    this.photoSrc = src;
+    this.subject = subject;
     this.photoName = name;
     this.photoReady = true;
     const t = document.createElement('canvas'); t.width = 52; t.height = 52;
@@ -402,6 +440,83 @@ export class Workspace implements TuneHost {
     } catch { toast('That file is not a poster preset'); }
   }
 
+  // ------------------------------------------------------------------ stages
+
+  demo() { return this.isDemo; }
+
+  /** Open the sample photo in the editor. */
+  trySample() {
+    if (!this.photoReady) return;
+    this.stage = 'edit';
+    this.applyStage();
+  }
+
+  private setBusy(v: boolean) {
+    this.busy = v;
+    this.boardEl.classList.toggle('busy', v);
+    this.label.textContent = v ? 'Reading photo' : this.stage === 'start' ? 'Sample' : this.photoName;
+  }
+
+  private applyStage() {
+    const s = this.stage;
+    this.ws.dataset.stage = s;
+    this.startEl.hidden = s !== 'start';
+    this.tune.el.hidden = s !== 'edit';
+    this.tune.pill.hidden = s !== 'edit';
+    this.faceBar.hidden = s !== 'face';
+    if (!this.busy) this.label.textContent = s === 'start' ? 'Sample' : s === 'face' ? this.photoName : this.isDemo ? 'Artboard 1' : this.photoName;
+    this.picked = false;
+    this.dirty = true;
+    this.layout();
+  }
+
+  /** A face box from skin tones, for photos where the detector finds nothing. */
+  private guess(src: CanvasImageSource & { width: number; height: number }): PosterSubject {
+    const k = 96 / Math.max(src.width, src.height);
+    const w = Math.max(1, Math.round(src.width * k)), hh = Math.max(1, Math.round(src.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = hh;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(src, 0, 0, w, hh);
+    const s = guessFace(g.getImageData(0, 0, w, hh).data, w, hh);
+    // a guess far off centre is usually something else skin-coloured; a centred box is a better start
+    const f = s.face;
+    if (f && Math.abs(f.x + f.w / 2 - 0.5) < 0.35 && f.y + f.h / 2 < 0.75) return s;
+    const fw = 0.4;
+    return { face: { x: 0.3, y: 0.22, w: fw, h: Math.min(0.6, fw * (src.width / src.height)) } };
+  }
+
+  /** Let the user put the face box where the face is: the lenses, pen and lace all follow it. */
+  placeFace() {
+    if (!this.photoSrc) return;
+    this.faceBox = { ...(this.subject.face ?? { x: 0.3, y: 0.2, w: 0.4, h: 0.3 }) };
+    this.stage = 'face';
+    this.applyStage();
+  }
+
+  private endFace(keep: boolean) {
+    if (keep && this.photoSrc) {
+      // the eyes from the detector no longer match a moved box, so the pen follows the box
+      this.subject = { face: { ...this.faceBox } };
+      this.poster.setPhoto(this.photoSrc, this.subject);
+      this.rewarm();
+    }
+    this.stage = 'edit';
+    this.applyStage();
+  }
+
+  /** Where the whole photo sits on the artboard while placing the face, in artboard px. */
+  private photoRect() {
+    const src = this.photoSrc as { width: number; height: number; naturalWidth?: number; naturalHeight?: number };
+    const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+    const k = Math.min(this.board.w / sw, this.board.h / sh);
+    return { x: (this.board.w - sw * k) / 2, y: (this.board.h - sh * k) / 2, w: sw * k, h: sh * k };
+  }
+
+  private faceRect() {
+    const r = this.photoRect(), f = this.faceBox;
+    return { x: r.x + f.x * r.w, y: r.y + f.y * r.h, w: f.w * r.w, h: f.h * r.h };
+  }
+
   // ------------------------------------------------------------------ input
 
   private pick(accept: string): Promise<File | null> {
@@ -421,22 +536,37 @@ export class Workspace implements TuneHost {
     if (f.type === 'application/json' || f.name.endsWith('.json')) { await this.importJSON(await f.text()); return; }
     if (!f.type.startsWith('image/')) { toast('Drop a photo or a preset'); return; }
     if (asLace) { await this.addLaceFile(f); return; }
+    this.setBusy(true);
     let bmp: ImageBitmap;
-    try { bmp = await createImageBitmap(f); } catch { toast('Could not read that image'); return; }
-    const subject = await this.detect(bmp);
-    // a new face gets the default framing and lenses, and the build plays again on it
+    try { bmp = await createImageBitmap(f); } catch { this.setBusy(false); toast("Couldn't read that file, try a JPEG or PNG", 3200); return; }
+    const long = Math.max(bmp.width, bmp.height);
+    if (long > MAX_SIDE) {
+      const k = MAX_SIDE / long;
+      const big = bmp;
+      bmp = await createImageBitmap(big, { resizeWidth: Math.round(big.width * k), resizeHeight: Math.round(big.height * k), resizeQuality: 'high' });
+      big.close();
+    }
+    let subject = await this.detect(bmp);
+    const found = !!subject.face;
+    if (!found) subject = this.guess(bmp);
+    // a new face gets the default framing and lenses
     this.poster.set({ photo: { ...POSTER_DEFAULTS.photo }, circles: structuredClone(POSTER_DEFAULTS.circles) });
     this.setPhoto(bmp, f.name.replace(/\.[^.]+$/, ''), subject);
-    this.replay(1.4);
+    this.setBusy(false);
+    if (this.isDemo) { this.replay(1.4); return; }
+    this.stage = 'edit';
+    this.applyStage();
+    if (!found) this.placeFace();
+    else if (long < 1200) toast('This photo is small so the print will look soft', 3200);
   }
 
   private bindDrop() {
     let depth = 0;
-    addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { depth++; this.dropzone.classList.add('on'); } });
-    addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) this.dropzone.classList.remove('on'); });
+    addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { depth++; this.dropzone.classList.add('on'); this.ws.classList.add('over'); } });
+    addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) { this.dropzone.classList.remove('on'); this.ws.classList.remove('over'); } });
     addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
     addEventListener('drop', async (e) => {
-      depth = 0; this.dropzone.classList.remove('on');
+      depth = 0; this.dropzone.classList.remove('on'); this.ws.classList.remove('over');
       const f = e.dataTransfer?.files?.[0];
       if (!f) return;
       e.preventDefault();
@@ -463,6 +593,20 @@ export class Workspace implements TuneHost {
       if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
       if (mod) return;
       if (t.getAttribute('role') === 'slider') return;
+      if (this.stage === 'face') {
+        if (e.key === 'Enter') { e.preventDefault(); this.endFace(true); }
+        else if (e.key === 'Escape') this.endFace(false);
+        return;
+      }
+      if (e.key === '?') { this.toggleKeys(); return; }
+      if (this.stage === 'start') return;
+      // the product has no timeline: arrows only move the picked lens
+      if (!this.isDemo) {
+        if (/^Arrow/.test(e.key) && (this.picked || this.keyFocus())) { e.preventDefault(); this.nudge(e.key, e.shiftKey); }
+        else if (e.key === '[' || e.key === ']') { this.sel = e.key === '[' ? 1 : 0; this.picked = true; this.dirty = true; }
+        else if (e.key === 'Escape') { if (!this.toggleKeys(false)) { this.picked = false; this.dirty = true; } }
+        return;
+      }
       if (e.key === ' ') { e.preventDefault(); this.togglePlay(); return; }
       if (t === this.canvas && (this.picked || this.keyFocus()) && /^Arrow/.test(e.key)) { e.preventDefault(); this.nudge(e.key, e.shiftKey); return; }
       if (e.key === 'ArrowRight') { e.preventDefault(); this.scrub(Math.min(STEPS, Math.floor(this.p) + 1), true); }
@@ -471,7 +615,6 @@ export class Workspace implements TuneHost {
       else if (e.key === 'End') this.scrub(STEPS, true);
       else if (e.key === '[' || e.key === ']') { this.sel = e.key === '[' ? 1 : 0; this.picked = true; this.dirty = true; }
       else if (e.key === 'Escape' && this.picked) { this.picked = false; this.dirty = true; }
-      else if (e.key === '?') this.toggleKeys();
       else if (e.key === 'Escape') { if (!this.toggleKeys(false)) this.tune.open(true); }
     });
   }
@@ -483,7 +626,7 @@ export class Workspace implements TuneHost {
     open?.remove();
     if (show === false || (open && show === undefined)) return !!open;
     const keys: [string, string][] = [
-      ['Play or pause the build', 'Space'], ['Step through it', '← →'], ['Start or end', 'Home End'],
+      ...(this.isDemo ? [['Play or pause the build', 'Space'], ['Step through it', '← →'], ['Start or end', 'Home End']] as [string, string][] : []),
       ['Pick a lens', '[ ]'], ['Move it', 'Arrows'], ['Move the face in it', '⇧ Arrows'],
       ['Open a photo', '⌘O'], ['Save the PNG', '⌘S'], ['Undo, redo', '⌘Z ⇧⌘Z'],
     ];
@@ -541,10 +684,17 @@ export class Workspace implements TuneHost {
   private bindPointer() {
     const cv = this.ws;
     cv.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('.tune, .pill')) return;
+      if ((e.target as HTMLElement).closest('.tune, .pill, .start, .facebar')) return;
       // a click during the build skips to the finished poster
       if (this.play || this.p < STEPS) { this.scrub(STEPS, true); return; }
       const { x, y } = this.local(e);
+      if (this.stage === 'start') { if (this.insideBoard(x, y)) this.trySample(); return; }
+      if (this.stage === 'face') {
+        const r = this.faceRect(), near = (a: number, b: number) => Math.abs(a - b) < 12;
+        const mode = this.faceHandle(x, y);
+        if (mode) { this.faceDrag = { mode, x, y, start: { ...this.faceBox } }; cv.setPointerCapture(e.pointerId); }
+        return;
+      }
       const hit = this.hit(x, y);
       if (!hit) return;
       if (hit.i >= 0) { this.sel = hit.i; this.picked = true; } else this.picked = false;
@@ -555,6 +705,7 @@ export class Workspace implements TuneHost {
     });
     cv.addEventListener('pointermove', (e) => {
       const { x, y } = this.local(e);
+      if (this.stage === 'face') { this.faceMove(x, y); return; }
       if (!this.drag) {
         if (this.p >= STEPS && !this.play) {
           const hit = this.hit(x, y);
@@ -565,6 +716,7 @@ export class Workspace implements TuneHost {
       this.dragTo(x, y);
     });
     const end = () => {
+      this.faceDrag = null;
       if (!this.drag) return;
       this.drag = null;
       this.snaps = { x: [], y: [] };
@@ -580,6 +732,39 @@ export class Workspace implements TuneHost {
       if (inside(L.copy)) this.tune.focusField(y < L.copy.y + L.copy.split ? 'headline' : 'body');
       else if (L.words.some(inside)) this.tune.focusField('word');
     });
+  }
+
+  private insideBoard(x: number, y: number) { return x >= 0 && y >= 0 && x <= this.board.w && y <= this.board.h; }
+
+  /** Which handle of the face box is under the pointer: a corner, an edge, inside, or none. */
+  private faceHandle(x: number, y: number): FaceMode | null {
+    const r = this.faceRect(), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const handles: [FaceMode, number, number][] = [['nw', r.x, r.y], ['ne', r.x + r.w, r.y], ['sw', r.x, r.y + r.h], ['se', r.x + r.w, r.y + r.h], ['n', cx, r.y], ['s', cx, r.y + r.h], ['w', r.x, cy], ['e', r.x + r.w, cy]];
+    const hit = handles.find(([, a, b]) => Math.hypot(x - a, y - b) < 12);
+    if (hit) return hit[0];
+    return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h ? 'move' : null;
+  }
+
+  private faceMove(x: number, y: number) {
+    const d = this.faceDrag;
+    if (!d) {
+      const m = this.faceHandle(x, y);
+      const cursors: Record<FaceMode, string> = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', move: 'move' };
+      this.ws.style.cursor = m ? cursors[m] : '';
+      return;
+    }
+    const pr = this.photoRect(), s = d.start;
+    const dx = (x - d.x) / pr.w, dy = (y - d.y) / pr.h, min = 0.04;
+    let { x: fx, y: fy, w: fw, h: fh } = s;
+    if (d.mode === 'move') { fx = clamp(s.x + dx, 0, 1 - s.w); fy = clamp(s.y + dy, 0, 1 - s.h); }
+    else {
+      if (d.mode.includes('w')) { fx = clamp(s.x + dx, 0, s.x + s.w - min); fw = s.x + s.w - fx; }
+      if (d.mode.includes('e')) fw = clamp(s.w + dx, min, 1 - s.x);
+      if (d.mode.includes('n')) { fy = clamp(s.y + dy, 0, s.y + s.h - min); fh = s.y + s.h - fy; }
+      if (d.mode.includes('s')) fh = clamp(s.h + dy, min, 1 - s.y);
+    }
+    this.faceBox = { x: fx, y: fy, w: fw, h: fh };
+    this.dirty = true;
   }
 
   private dragTo(x: number, y: number) {
@@ -658,8 +843,16 @@ export class Workspace implements TuneHost {
       g.fillStyle = '#fff'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
       // the title card can show before the photo arrives
       this.poster.draw(this.canvas as unknown as CanvasLike, { step: 0, t: 0 });
+    } else if (this.stage === 'face') {
+      const dpr = this.canvas.width / this.board.w, r = this.photoRect();
+      g.fillStyle = '#fff'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      g.drawImage(this.photoSrc!, r.x * dpr, r.y * dpr, r.w * dpr, r.h * dpr);
+      const f = this.faceRect();
+      this.overlay.hide();
+      this.overlay.faceBox({ x: this.board.x + f.x, y: this.board.y + f.y, w: f.w, h: f.h });
+      return;
     } else if (this.abMode === 'A' && !this.play) this.poster.drawPhoto(this.canvas as unknown as CanvasLike);
-    else this.poster.draw(this.canvas as unknown as CanvasLike, { step, t });
+    else this.poster.draw(this.canvas as unknown as CanvasLike, { step, t }, this.drag?.kind === 'photo');
 
     // the reveal: the poster alone on black, easing back a little
     const k = presenting ? ease(clamp(t / 0.12)) : 0;
@@ -680,7 +873,7 @@ export class Workspace implements TuneHost {
       photoThumb: this.photoThumb,
     };
     if (this.p < STEPS) this.overlay.render(step, t, scene);
-    else if (!this.picked && !this.keyFocus()) this.overlay.hide();
+    else if (this.stage !== 'edit' || (!this.picked && !this.keyFocus())) this.overlay.hide();
     else this.overlay.editing(scene, { sel: this.sel, active: !!this.drag, snapX: this.snaps.x, snapY: this.snaps.y, badge: this.dragBadge, pin: this.pinAt(this.sel, L), showPin: this.picked || this.drag?.kind === 'face' || this.drag?.kind === 'move' || this.drag?.kind === 'size' || this.keyFocus() });
   }
 
@@ -688,7 +881,9 @@ export class Workspace implements TuneHost {
     return {
       progress: () => this.p,
       playing: () => this.play,
-      ready: () => this.photoReady && !this.warmer && !this.play,
+      ready: () => this.photoReady && !this.warmer && !this.play && !this.busy && !this.dirty,
+      stage: () => this.stage,
+      face: () => this.subject.face,
       options: () => this.poster.options,
       skip: () => this.scrub(STEPS, true),
       board: () => this.board,

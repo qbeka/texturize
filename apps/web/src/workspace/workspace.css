@@ -163,6 +163,29 @@ textarea.text { height: 72px; padding: 7px 9px; resize: none; line-height: 16px;
 @keyframes rise { from { transform: translate(-50%, 8px) scale(0.98); opacity: 0; } }
 
 /* phones: the workspace on top, Tune as a sheet under it */
+[hidden] { display: none !important; }
+
+/* ---------- the first screen: the sample poster on the artboard, your photo goes here ---------- */
+.start { position: absolute; right: 16px; top: 66px; z-index: 6; width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--bg); color: var(--text); border-radius: 14px; box-shadow: var(--shadow); }
+.target { display: grid; place-items: center; align-content: center; gap: 6px; height: 232px; border-radius: 10px; border: 1.5px dashed var(--line-hi); background: var(--sub); color: var(--text); cursor: pointer; transition: border-color 140ms, background 140ms; }
+.target:hover, .target:focus-visible, .ws.over .target { border-color: var(--accent); background: #1d2433; outline: none; }
+.target svg { width: 28px; height: 28px; color: var(--muted); margin-bottom: 4px; }
+.target b { font-size: 14px; font-weight: 600; }
+.target span { color: var(--muted); font-size: 12px; }
+.target .touch { display: none; }
+@media (hover: none) { .target .fine { display: none; } .target .touch { display: block; } }
+.start .btn { height: 36px; justify-content: center; background: var(--fill); color: var(--text); }
+.start .btn:hover { background: var(--fill-hi); }
+.ws[data-stage='start'] .board canvas { cursor: pointer; }
+.board.busy canvas { opacity: 0.55; transition: opacity 160ms; }
+
+/* ---------- placing the face by hand ---------- */
+.facebar { position: absolute; right: 16px; top: 66px; z-index: 6; width: 300px; padding: 14px; border-radius: 14px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); }
+.facebar p { margin: 0 0 12px; font-weight: 500; line-height: 18px; }
+.facebar .row { display: flex; gap: 8px; }
+.facebar .btn { flex: 1; height: 34px; justify-content: center; background: var(--fill); color: var(--text); }
+.facebar .btn.primary { background: var(--accent); color: #fff; }
+
 @media (max-width: 759.98px) {
   html, body { height: auto; overflow: auto; overflow-x: hidden; }
   .page { height: auto; grid-template-rows: 52px auto auto; }
@@ -174,6 +197,9 @@ textarea.text { height: 72px; padding: 7px 9px; resize: none; line-height: 16px;
   .ruler.c { width: 14px; height: 14px; }
   .tune { position: relative; right: auto; bottom: auto; width: auto; max-height: none; margin: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
   .tune[data-open='false'] { transform: none; opacity: 1; pointer-events: auto; }
+  .start { position: relative; right: auto; top: auto; width: auto; margin: 8px 8px calc(16px + env(safe-area-inset-bottom)); }
+  .target { height: 150px; }
+  .facebar { position: relative; right: auto; top: auto; width: auto; margin: 8px 8px 16px; }
   .tune .body { overflow: visible; }
   .pill, .tune .close { display: none; }
   .bar, .swrow { height: 40px; }

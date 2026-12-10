@@ -82,6 +82,9 @@ export class Overlay {
     if (kind === 'brush') this.show(this.brush, x - 10, y - 10);
     else this.show(this.arrow, x - 3, y - 1.5);
   }
+  /** A blue transform box with handles, for the face while it is placed by hand. */
+  faceBox(r: Rect) { this.frame(r); }
+
   private frame(r: Rect) {
     this.box.style.width = `${r.w}px`; this.box.style.height = `${r.h}px`;
     const hs = this.box.children;

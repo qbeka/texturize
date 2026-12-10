@@ -118,7 +118,6 @@ export class Workspace implements TuneHost {
     save.addEventListener('click', () => this.save());
     const top = h('header', { class: 'top' },
       h('a', { class: 'mark', href: '/', html: '<i></i>texturize' }),
-      h('a', { class: 'tb wide', href: '/studio.html' }, 'Studio'),
       open, save);
     this.canvas = h('canvas', { role: 'img', 'aria-label': 'Poster', tabindex: '0' });
     this.label = h('div', { class: 'label' }, 'Artboard 1');

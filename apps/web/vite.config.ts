@@ -55,6 +55,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        studio: resolve(__dirname, 'studio.html'),
         demo: resolve(__dirname, 'demo/index.html'),
         lab: resolve(__dirname, 'lab.html'),
         posterLab: resolve(__dirname, 'poster-lab.html'),

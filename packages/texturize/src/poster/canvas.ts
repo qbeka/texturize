@@ -22,6 +22,11 @@ export const defaultCreateCanvas: CreateCanvas = (w, h) => {
 };
 
 export const ctx2d = (c: CanvasLike) => c.getContext('2d') as Ctx;
+/** A canvas whose pixels get read back more than once: say so on its first getContext. */
+export function readable(c: CanvasLike): CanvasLike {
+  (c.getContext as (t: '2d', o: { willReadFrequently: boolean }) => unknown)('2d', { willReadFrequently: true });
+  return c;
+}
 export const img = (s: Source) => s as CanvasImageSource;
 
 export function sizeOf(s: Source): [number, number] {

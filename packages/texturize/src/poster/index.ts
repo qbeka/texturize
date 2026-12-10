@@ -5,7 +5,7 @@
 //   poster.setPhoto(image, subject);
 //   poster.draw(canvas);                       // the finished poster at the canvas size
 //   poster.draw(canvas, { step: 6, t: 0.5 });  // halfway through the circles
-import { blur, ctx2d, defaultCreateCanvas, finish, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas';
+import { blur, ctx2d, defaultCreateCanvas, finish, readable, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas';
 import { drawFilet, drawScanMask, maskOf, reliefSteps, threadsOnly, tintLace } from './lace';
 import { damaskTile } from './damask';
 
@@ -64,9 +64,9 @@ export const POSTER_DEFAULTS: PosterOptions = {
   lace: 'filet',
   laceScale: 12,
   relief: 0.45,
-  dots: 0.5,
+  dots: 0.4,
   grain: 0.75,
-  photo: { zoom: 0.9, x: 0.53, y: 0.4, rotate: 0 },
+  photo: { zoom: 1.2, x: 0.55, y: 0.43, rotate: 0 },
   brows: true,
   circles: [
     { x: 0.6, y: 0.39, r: 0.33, zoom: 1.3, dx: -0.26, dy: 0.06 },
@@ -239,6 +239,11 @@ export class Poster {
       }
       g.imageSmoothingQuality = 'high';
       g.drawImage(img(this.photo), fr.tx, fr.ty, fr.sw * fr.s, fr.sh * fr.s);
+      // a print grade: the photo over itself in overlay lifts contrast and colour the way the
+      // poster's ink does, without touching a white backdrop
+      g.globalCompositeOperation = 'overlay';
+      g.globalAlpha = 0.28;
+      g.drawImage(img(this.photo), fr.tx, fr.ty, fr.sw * fr.s, fr.sh * fr.s);
       g.restore();
       return c;
     });
@@ -247,7 +252,7 @@ export class Poster {
   private laceMask(W: number, H: number): CanvasLike {
     const o = this.options;
     return this.memo('mask', `${W}x${H}:${o.lace}:${o.laceScale}:${o.seed}`, () => {
-      const c = this.create(W, H);
+      const c = readable(this.create(W, H));
       const scan = o.lace !== 'filet' ? this.scans.get(o.lace) : undefined;
       if (scan) drawScanMask(c, scan, o.laceScale / 10);
       else drawFilet(this.create, c, { cell: Math.max(3, (o.laceScale * W) / 1000), seed: o.seed, ox: W * 0.13, oy: H * 0.07 });
@@ -260,7 +265,7 @@ export class Poster {
     const ph = this.photoLayer(W, H);
     return this.memo('subject', `${W}x${H}:${this.cache.get('photo')?.key}`, () => {
       const sw = Math.max(8, Math.round(W / 8)), sh = Math.max(8, Math.round(H / 8));
-      const small = this.create(sw, sh), sg = ctx2d(small);
+      const small = readable(this.create(sw, sh)), sg = ctx2d(small);
       sg.drawImage(img(ph), 0, 0, sw, sh);
       const im = sg.getImageData(0, 0, sw, sh), d = im.data;
       const m = new Float32Array(sw * sh);
@@ -327,7 +332,7 @@ export class Poster {
     return this.memo('dots', `${W}x${H}:${this.cache.get('photo')?.key}:${this.options.seed}`, () => {
       const c = this.create(W, H), g = ctx2d(c);
       const sw = Math.max(8, Math.round(W / 6)), sh = Math.max(8, Math.round(H / 6));
-      const small = this.create(sw, sh), sg = ctx2d(small);
+      const small = readable(this.create(sw, sh)), sg = ctx2d(small);
       sg.drawImage(img(ph), 0, 0, sw, sh);
       const px = sg.getImageData(0, 0, sw, sh).data;
       const u = W / 1000, pitch = 9.5 * u;

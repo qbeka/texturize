@@ -183,3 +183,10 @@ test('the finished poster at 1:1', async ({ page }) => {
   await page.screenshot({ path: resolve(SHOTS, 'workspace.png') });
   await page.locator('.board canvas').screenshot({ path: resolve(SHOTS, 'poster.png') });
 });
+
+test('six steps of the build, side by side', async ({ page }) => {
+  await page.setViewportSize({ width: 1880, height: 400 });
+  await page.goto('/poster-lab.html?w=300&pick=1,2,3,5,6,11&t=0.85');
+  await page.waitForFunction(() => (window as unknown as { __labDone?: boolean }).__labDone);
+  await page.screenshot({ path: resolve(SHOTS, 'poster-steps.png'), clip: { x: 0, y: 0, width: 1880, height: 391 } });
+});

@@ -32,6 +32,7 @@ Made in this repo, released with the code (MIT).
 
 | File | How it was made |
 |---|---|
+| `packages/texturize/fonts/*.woff2` | Inter and Geist Mono, SIL Open Font License 1.1, licence texts beside them; copied from Fontsource for the CLI |
 | `packages/texturize/textures/lace/*.mask.webp` | Derived from the CC0 lace scans above by `scripts/make-lace-masks.py` (background blur-subtract, level stretch) |
 | `apps/web/public/photos/ui-card.png` | Screenshot of `apps/web/cardshot.html`, a fictional card written for this project |
 | `packages/texturize/src/bluenoise.ts` | 128×128 void-and-cluster blue noise from `scripts/gen-bluenoise.mjs` |

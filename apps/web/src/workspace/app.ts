@@ -664,7 +664,7 @@ export class Workspace implements TuneHost {
     };
     if (this.p < STEPS) this.overlay.render(step, t, scene);
     else if (!this.picked && !this.keyFocus()) this.overlay.hide();
-    else this.overlay.editing(scene, { sel: this.sel, active: !!this.drag, snapX: this.snaps.x, snapY: this.snaps.y, badge: this.dragBadge, pin: this.pinAt(this.sel, L), showPin: this.drag?.kind === 'face' || this.drag?.kind === 'move' || this.drag?.kind === 'size' || this.keyFocus() });
+    else this.overlay.editing(scene, { sel: this.sel, active: !!this.drag, snapX: this.snaps.x, snapY: this.snaps.y, badge: this.dragBadge, pin: this.pinAt(this.sel, L), showPin: this.picked || this.drag?.kind === 'face' || this.drag?.kind === 'move' || this.drag?.kind === 'size' || this.keyFocus() });
   }
 
   get debug() {

@@ -1,31 +1,31 @@
 {
-  "date": "2026-12-10T20:33:45.987Z",
+  "date": "2026-12-10T20:37:27.084Z",
   "engine": {
     "size": "3840x2160",
     "layers": 5,
     "runs": [
-      15.8,
-      15.3,
-      15.2,
-      14.5,
-      15.3,
-      14.9,
-      15.6,
+      16.1,
+      15.1,
+      15.1,
+      14.6,
+      14.6,
       15,
-      15.3,
+      15.6,
+      15.9,
+      15.4,
+      14.4,
       14.7,
-      14.7,
-      15.6
+      14.7
     ],
-    "median": 15.3,
-    "min": 14.5,
-    "max": 15.8,
-    "readbackMs": 205.4,
-    "batch10PerFrameMs": 15,
-    "heroMedian": 16.6,
+    "median": 15.1,
+    "min": 14.4,
+    "max": 16.1,
+    "readbackMs": 205.9,
+    "batch10PerFrameMs": 16.1,
+    "heroMedian": 18.6,
     "eightK": {
       "size": "7680x4320",
-      "ms": 819.3
+      "ms": 828
     },
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
   },
@@ -35,35 +35,42 @@
     "cardSize": "464x448",
     "dpr": 1,
     "baseline": {
-      "frames": 181,
+      "frames": 180,
       "meanMs": 16.67,
-      "p95Ms": 16.7,
+      "p95Ms": 16.8,
       "over20": 0,
-      "scriptMs": 0.023
+      "scriptMs": 0.02
     },
     "textured": {
       "frames": 181,
       "meanMs": 16.67,
       "p95Ms": 16.7,
       "over20": 0,
-      "scriptMs": 0.016
+      "scriptMs": 0.011
     },
-    "plateSetupMs": 193.8,
+    "plateSetupMs": 168.2,
     "plateRenderMsPerCard": [
-      10.9,
-      7.9,
-      9.5,
-      8,
-      10.6,
-      7.3
+      14.2,
+      8.5,
+      9,
+      7.7,
+      10,
+      7.8
     ],
-    "cycleDrawMs": 0.017
+    "cycleDrawMs": 0
   },
   "uiMotion": {
-    "frames": 254,
+    "frames": 255,
     "meanMs": 16.67,
-    "p95Ms": 16.7,
+    "p95Ms": 16.8,
     "over20": 0,
     "maxMs": 16.8
+  },
+  "workspaceBuild": {
+    "frames": 1010,
+    "medianMs": 16.7,
+    "p95Ms": 16.7,
+    "over20": 1,
+    "maxMs": 33.4
   }
 }

@@ -1,7 +1,7 @@
 # texturize plan
 
 ## Goal
-One WebGL2 engine that makes photos, posters and live web UI look printed. One app, Ramp-simple: a canvas, one quiet panel, a library of presets rendered live on your own image, import and export.
+A poster you make from your own photo, built step by step on an artboard the way a designer would build it by hand, then editable and exportable at print size. Underneath it, the studio: one WebGL2 engine that makes photos, posters and live web UI look printed.
 
 ## Research notes
 
@@ -17,7 +17,19 @@ How the best tools get a print look, and what I take from each.
 - **Shader tools** (Paper.design shaders, Unicorn Studio, Spline): uniforms with a few well-named sliders per effect, seeded noise, and presets that are small JSON. Paper.design's halftone exposes per-channel flood/gain for misregistration, which I mirror as per-ink offsets.
 - **Pure CSS fallback**: SVG filters can do a real halftone (luma + tiled radial dot via feImage/feTile + arithmetic composite + steep transfer = threshold), duotone (feComponentTransfer tables), misregistration (feOffset per channel) and grain (feTurbulence). These run on DOM in every browser.
 
-## Decisions
+## Poster decisions
+- **Canvas2D, not the WebGL engine**: the poster is a fixed composition with type, clipped lenses and a relief, all of which Canvas2D does directly, and it runs unchanged in Node through `@napi-rs/canvas` for the CLI. Every canvas comes from a `createCanvas` factory.
+- **The build is a pure function of `{ step, t }`**: twelve steps from the title card to the reveal. The workspace drives `t` from a clock, the Tune bar scrubs it, and tests and the lab draw any state directly.
+- **Filet lace**: the damask ornament is rasterised onto a 40 × 40 cell grid, which reads as crochet at poster scale and stays crisp at print size. The museum scans stay as choices, and your own scan goes through the same levels and mask.
+- **Relief, not lace**: as in the reel, the lace becomes a mask with 0% fill and only its emboss survives. A fine and a broad blur of the mask give the height, lit from the top left, split into a screen highlight and a multiply shadow, and masked to the subject so a white backdrop stays clean.
+- **No stalls**: the relief, grain and dots build a few milliseconds per frame from generators while the earlier steps play, so the build holds 60 fps (EVIDENCE.md).
+- **Lenses in face widths**: each lens stores its centre and radius as fractions of the sheet, and the face offset inside it in face widths, so a new photo lands the eyes in the lenses without retuning.
+- **Ink follows the ground**: type over a dark part of the photo switches to light ink.
+- **Share codes** hold only what differs from the defaults, base64url, and are sanitised on the way in. The photo and your own scan stay on your machine.
+- **Workspace UI** follows the dark Tune panel from mini-editor on a pure white page, with mm rulers measured off the 8 × 10 in sheet.
+- **CLI face guess**: MediaPipe doesn't run in Node, so the CLI guesses the face from skin tone, dropping the darker skin-coloured pixels (hair) with an Otsu split. On the two bundled portraits its box overlaps MediaPipe's by IoU 0.72 and 0.41, and `--face` overrides it.
+
+## Studio decisions
 - **Units**: every size is in "units" where the shorter image side is 1000 units. Thumbnails, the editor and an 8K export all look the same. Below ~2 device px per halftone cell the screen fades to its average tone so thumbnails don't alias.
 - **Determinism**: all noise is integer-hashed (pcg3d) from unit-space lattice coordinates plus the preset seed plus layer index. No `Math.random` in rendering. Animated layers add the frame index to the seed. Same seed and size gives identical pixels (tested).
 - **Pipeline**: source texture, then each layer is one full-screen pass that reads the previous result (with mipmaps for cell-sized blur), computes its effect and composites with its own blend mode, opacity and seed. Ping-pong RGBA16F targets, RGBA8 above 4K to fit 8K in memory. Final pass dithers to 8 bit.

@@ -1,23 +1,59 @@
 # texturize
 
-One WebGL2 engine that makes photos, posters and live web UI look printed: riso, halftone, photocopy, screenprint, letterpress, grain, dither, paper, lace and collage cutouts that find the face, as a small JSON layer stack.
+![The poster workspace with the finished poster and the Tune panel](tests/screens/workspace.png)
 
-![Photomontage on a portrait and a UI card](tests/screens/demo.png)
+Open the app and the poster builds itself on an artboard in about seventeen seconds, then stays yours to edit
+
+![Six steps of the build](tests/screens/poster-steps.png)
 
 ## Run
 
 ```bash
 pnpm install
-pnpm dev            # app on http://localhost:5171, demo on /demo/, film on /demo/?film=1
-pnpm test           # unit tests + Playwright (Chrome)
-pnpm build
+pnpm dev            # http://localhost:5171
+pnpm test           # unit tests and Playwright in Chrome
 ```
 
-## App
+## Your poster
 
-Drop or paste an image (or press ⌘O). The library renders every look on your image. Layers lets you toggle, reorder and tune each layer. Drag across the canvas to compare, or hold Space for the original. Export a PNG up to 8K, an MP4/WebM grain loop, a CSS version, the preset JSON or a web component snippet. Press ? for every shortcut.
+Drop, paste or pick a photo and the build plays again on your face. Click the artboard to skip ahead, or step through the build with the arrow keys.
 
-## Engine
+On the finished poster you can drag a lens or its rim, drag the face inside a picked lens by the dot on it, and drag anywhere else to move the photo, with magenta guides snapping to the centre, the other lens and the face. Double-click the type to edit it. Tune holds the headline, body, vertical word and title, the accent colour, the lace (filet, three CC0 museum scans or a scan of your own), relief, dots and grain.
+
+⌘S saves a 2400 × 3000 PNG, 8 × 10 in at 300 dpi. Copy link puts your settings in the URL, and preset json saves a file you can drop back in or hand to the CLI. A and B in Tune flip between the plain photo and the poster.
+
+## CLI
+
+texturize isn't on npm, so build it from this repo first
+
+```bash
+pnpm install && pnpm --filter texturize build
+pnpm poster me.jpg -o me-poster.png
+pnpm poster me.jpg --headline "Late summer in the city" --word Heatwave --accent "#1d4fd8" --lace needle
+pnpm poster me.jpg --preset me-poster.json
+```
+
+It renders through @napi-rs/canvas with the bundled Inter and Geist Mono, about 1.3 s for a print on an M-series Mac. A skin-tone guess frames the face, and `--face x,y,w,h` (fractions of the photo) puts it right when the guess is off. `pnpm poster --help` lists the rest.
+
+## In code
+
+```ts
+import { Poster } from 'texturize/poster';
+import { detectSubject } from 'texturize/subject';
+
+const poster = new Poster({ options: { headline: 'Late summer in the city', accent: '#1d4fd8' } });
+poster.setPhoto(image, await detectSubject(image));
+
+const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 3000 });
+poster.draw(canvas);                       // the finished poster
+poster.draw(canvas, { step: 6, t: 0.5 });  // halfway through the lenses
+```
+
+It's plain Canvas2D, so it also runs in Node when you pass `createCanvas`. Load Inter Variable and Geist Mono Variable on the page, or pass your own stacks in `fonts: { sans, mono }`. `encodePosterOptions` and `decodePosterOptions` read and write the share codes, and the same seed always draws the same grain and stitches.
+
+## Studio
+
+The texture engine underneath lives at `/studio.html`, a WebGL2 layer stack of riso, halftone, photocopy, screenprint, letterpress, grain, dither, paper, lace and cutouts, with PNG, video, CSS and web component export.
 
 ```ts
 import { Texturizer } from 'texturize';
@@ -26,29 +62,7 @@ import { detectSubject } from 'texturize/subject';
 const tx = new Texturizer();
 tx.setSource(image);
 await tx.renderAsync('photomontage', { subject: await detectSubject(image) });
-document.body.append(tx.canvas);
-
-// off-screen, any size up to the GPU limit, top row first
-const { data } = tx.renderPixels('photomontage', { width: 7680, height: 4320 });
 ```
-
-Size defaults to the image. Every render method takes a preset object or a library name. `subject` (face, eyes and subject box from MediaPipe, plus text lines and a focus point from an edge map) lets the eye strip, circle and lace land on the person, and on photos without a face keeps the strip off text. `detectSubject` fetches the MediaPipe wasm from jsDelivr and pinned models from Google unless you pass `wasmBase` and `modelBase` (the app serves both locally). `tilt: [x, y]` moves the light on letterpress and the foil layer.
-
-A preset is plain JSON:
-
-```json
-{
-  "version": 1, "name": "Riso Pink and Blue", "seed": 11,
-  "layers": [
-    { "type": "riso", "params": { "inks": ["#ff48b0", "#0078bf"], "misreg": 3, "grain": 1.7 } },
-    { "type": "paper", "params": { "texture": "paper/paper-cold-press", "tint": "#f9f7f2" } }
-  ]
-}
-```
-
-Sizes are in units where the short side is 1000, so a thumbnail and an 8K export match. Same seed, same pixels. The CC0 paper, fabric and lace scans ship in the package.
-
-## Live UI
 
 ```html
 <script type="module">import 'texturize/element';</script>
@@ -57,10 +71,8 @@ Sizes are in units where the short side is 1000, so a thumbnail and an 8K export
 </texture-surface>
 ```
 
-`preset` takes a library name, `#id` of a JSON script tag, or a `.json` URL. In code: `texturize(element, preset)`. Text and controls stay readable: tone layers filter only text-free parts, collage pieces move off content, and lace and lines open around it. Nothing runs per frame except a grain frame swap. `toCSS(preset)` returns a WebGL-free SVG filter and a tiling grain, a few KB, that fits any layout. Collage pieces need the canvas or live mode.
-
 ## Files
 
-- `packages/texturize` engine, presets, CSS export, live UI, subject detection, scans
-- `apps/web` app, `/demo/`, lab and benchmark pages, Playwright tests
+- `packages/texturize` the poster, the engine, the CLI, presets, live UI, subject detection, scans and fonts
+- `apps/web` the workspace, the studio, `/demo/`, lab pages and Playwright tests
 - `PLAN.md` decisions, `EVIDENCE.md` measurements, `ASSETS.md` licences

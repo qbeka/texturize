@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter texturize build && pnpm --filter web build",
-    "test": "pnpm --filter texturize test && pnpm --filter web test:e2e"
+    "test": "pnpm --filter texturize test && pnpm --filter web test:e2e",
+    "poster": "node packages/texturize/dist/cli.js poster"
   },
   "packageManager": "pnpm@10.12.1",
   "devDependencies": {

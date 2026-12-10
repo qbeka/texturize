@@ -2,6 +2,16 @@
 
 Every number here comes from a test or page in this repo. Machine: Apple M5 Pro, Chrome (Playwright `channel: 'chrome'`, ANGLE Metal). Raw output of the last run: `tests/perf.json`.
 
+## Poster
+
+| What | Result | Where |
+|---|---|---|
+| Workspace build, 1440 × 900, first frame to reveal | 1010 frames, median **16.7 ms**, p95 16.7 ms, 1 frame over 20 ms (33.4 ms) | `tests/perf.spec.ts › the workspace build holds 60fps` |
+| Photo on screen after load | the face is part way in at 0.7 s | `tests/workspace.spec.ts › the opening shows the title and the photo` |
+| Save from the workspace | 2400 × 3000 PNG | `tests/workspace.spec.ts › your own photo runs the build again` |
+| CLI, 2400 × 3000 print, Node 22 | 1.25 s wall, including startup | `time node packages/texturize/dist/cli.js poster …` |
+| CLI face guess against MediaPipe | IoU 0.72 (studio portrait), 0.41 (sunglasses) | `guessFace` against `apps/web/src/subjects.json` |
+
 ## Engine speed
 
 `apps/web/lab.html?bench=1`, test `tests/perf.spec.ts › 4K render with a 5-layer stack`.

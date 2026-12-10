@@ -1,4 +1,4 @@
-// Poster lab: /poster-lab.html?w=1000 renders the finished poster; &steps=1 renders every build step.
+// Poster lab: /poster-lab.html?w=1000 renders the finished poster; &steps=1 renders every build step, &pick=1,4,6 only those.
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/inter/wght-italic.css';
 import '@fontsource-variable/geist-mono';
@@ -24,7 +24,10 @@ async function main() {
     (window as unknown as Record<string, unknown>).__labDone = true;
     return;
   }
-  const states = q.get('steps') ? POSTER_STEPS.flatMap((_, i) => [{ step: i, t: q.get('t') ? Number(q.get('t')) : 1 }]) : [{ step: 11, t: 1 }];
+  const pick = q.get('pick')?.split(',').map(Number);
+  const states = q.get('steps') || pick
+    ? POSTER_STEPS.map((_, i) => ({ step: i, t: q.get('t') ? Number(q.get('t')) : 1 })).filter((s) => !pick || pick.includes(s.step))
+    : [{ step: 11, t: 1 }];
   const t0 = performance.now();
   for (const s of states) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;

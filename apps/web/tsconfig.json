@@ -14,7 +14,8 @@
       "texturize": ["../../packages/texturize/src/index.ts"],
       "texturize/element": ["../../packages/texturize/src/element.ts"],
       "texturize/internal": ["../../packages/texturize/src/internal.ts"],
-      "texturize/subject": ["../../packages/texturize/src/subject.ts"]
+      "texturize/subject": ["../../packages/texturize/src/subject.ts"],
+      "texturize/poster": ["../../packages/texturize/src/poster/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

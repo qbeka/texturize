@@ -42,6 +42,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^texturize\/element$/, replacement: resolve(__dirname, '../../packages/texturize/src/element.ts') },
+      { find: /^texturize\/poster$/, replacement: resolve(__dirname, '../../packages/texturize/src/poster/index.ts') },
       { find: /^texturize\/subject$/, replacement: resolve(__dirname, '../../packages/texturize/src/subject.ts') },
       { find: /^texturize\/internal$/, replacement: resolve(__dirname, '../../packages/texturize/src/internal.ts') },
       { find: /^texturize$/, replacement: resolve(__dirname, '../../packages/texturize/src/index.ts') },
@@ -56,6 +57,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         demo: resolve(__dirname, 'demo/index.html'),
         lab: resolve(__dirname, 'lab.html'),
+        posterLab: resolve(__dirname, 'poster-lab.html'),
         benchLive: resolve(__dirname, 'bench-live.html'),
         cssCheck: resolve(__dirname, 'css-check.html'),
       },

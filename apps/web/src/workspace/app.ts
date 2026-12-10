@@ -1,7 +1,7 @@
 // The workspace: a dark artboard with mm rulers where the poster builds itself step by step, then
 // stays editable. Drop a photo and the build runs again on it.
 import {
-  Poster, POSTER_DEFAULTS, POSTER_PRINT, POSTER_STEPS, drawFilet, encodePosterOptions, decodePosterOptions, guessFace,
+  Poster, POSTER_DEFAULTS, POSTER_PRINT, POSTER_STEPS, drawFilet, encodePosterOptions, decodePosterOptions, guessFace, faceOrCentre,
   type PosterOptions, type PosterSubject, type CanvasLike,
 } from 'texturize/poster';
 import { detectSubject } from 'texturize/subject';
@@ -477,12 +477,7 @@ export class Workspace implements TuneHost {
     const c = document.createElement('canvas'); c.width = w; c.height = hh;
     const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(src, 0, 0, w, hh);
-    const s = guessFace(g.getImageData(0, 0, w, hh).data, w, hh);
-    // a guess far off centre is usually something else skin-coloured; a centred box is a better start
-    const f = s.face;
-    if (f && Math.abs(f.x + f.w / 2 - 0.5) < 0.35 && f.y + f.h / 2 < 0.75) return s;
-    const fw = 0.4;
-    return { face: { x: 0.3, y: 0.22, w: fw, h: Math.min(0.6, fw * (src.width / src.height)) } };
+    return faceOrCentre(guessFace(g.getImageData(0, 0, w, hh).data, w, hh), src.width / src.height);
   }
 
   /** Let the user put the face box where the face is: the lenses, pen and lace all follow it. */

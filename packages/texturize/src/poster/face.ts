@@ -33,6 +33,17 @@ export function guessFace(px: Uint8ClampedArray, w: number, h: number): PosterSu
   return { face: { x: clamp01((cx - fw / 2) / w), y: clamp01(top / h), w: fw / w, h: fw / h } };
 }
 
+/**
+ * The guess when it lands where a face plausibly is, otherwise a centred box: a guess far off centre is
+ * usually something else skin-coloured. `aspect` is the photo's width over its height.
+ */
+export function faceOrCentre(s: PosterSubject, aspect: number): PosterSubject {
+  const f = s.face;
+  if (f && Math.abs(f.x + f.w / 2 - 0.5) < 0.35 && f.y + f.h / 2 < 0.75) return s;
+  const w = 0.4;
+  return { face: { x: 0.3, y: 0.22, w, h: Math.min(0.6, w * aspect) } };
+}
+
 /** The threshold that best splits sorted values into two groups. */
 function otsu(sorted: number[]): number {
   const n = sorted.length, total = sorted.reduce((a, b) => a + b, 0);

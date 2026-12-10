@@ -11,7 +11,7 @@ import { damaskTile } from './damask.js';
 
 export type { CanvasLike, CreateCanvas, Source } from './canvas.js';
 export { filetMotif, drawFilet } from './lace.js';
-export { guessFace } from './face.js';
+export { guessFace, faceOrCentre } from './face.js';
 export { damaskTile } from './damask.js';
 
 export interface PosterCircle {

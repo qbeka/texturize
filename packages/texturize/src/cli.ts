@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  Poster, POSTER_DEFAULTS, POSTER_LAYERS, POSTER_PRINT, decodePosterOptions, sanitizePosterOptions, guessFace,
+  Poster, POSTER_DEFAULTS, POSTER_LAYERS, POSTER_PRINT, decodePosterOptions, sanitizePosterOptions, guessFace, faceOrCentre,
   type CanvasLike, type PosterOptions, type PosterSubject,
 } from './poster/index.js';
 
@@ -112,7 +112,7 @@ export async function main(argv = process.argv.slice(2)) {
     poster.set({ lace: key });
   } else poster.set({ lace: 'filet' });
 
-  const photo = await napi.loadImage(await readFile(input));
+  const photo = await napi.loadImage(await readFile(input)).catch(() => fail(`couldn't read ${input} as an image, try a JPEG or PNG`));
   let subject: PosterSubject;
   if (values.face) {
     const f = values.face.split(',').map(Number);
@@ -123,7 +123,7 @@ export async function main(argv = process.argv.slice(2)) {
     const sw = Math.max(1, Math.round(photo.width * s)), sh = Math.max(1, Math.round(photo.height * s));
     const small = napi.createCanvas(sw, sh), g = small.getContext('2d');
     g.drawImage(photo, 0, 0, sw, sh);
-    subject = guessFace(g.getImageData(0, 0, sw, sh).data, sw, sh);
+    subject = faceOrCentre(guessFace(g.getImageData(0, 0, sw, sh).data, sw, sh), sw / sh);
   }
   poster.setPhoto(photo as unknown as CanvasImageSource, subject);
 

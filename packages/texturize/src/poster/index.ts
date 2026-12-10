@@ -387,6 +387,11 @@ export class Poster {
 
   // ------------------------------------------------------------------ drawing
 
+  /** Draw only the framed photo, for a before and after compare. */
+  drawPhoto(target: CanvasLike) {
+    ctx2d(target).drawImage(img(this.photoLayer(target.width, target.height)), 0, 0);
+  }
+
   /** Render to a canvas at its own size. `state` stops the build partway (default: the finished poster). */
   draw(target: CanvasLike, state: PosterState = POSTER_FINAL) {
     const W = target.width, H = target.height, g = ctx2d(target), o = this.options, u = W / 1000;
@@ -404,7 +409,7 @@ export class Poster {
     b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
     b.drawImage(img(this.photoLayer(W, H)), 0, 0);
     if (o.brows && p(2) > 0) this.drawBrows(b, W, H, p(2));
-    if (S >= 5 || (S === 4 && T >= 0.5)) {
+    if (S >= 5 || (S === 4 && T >= 0.75)) {
       const rl = this.reliefLayer(W, H);
       b.globalCompositeOperation = 'multiply'; b.drawImage(img(rl.lo), 0, 0);
       b.globalCompositeOperation = 'screen'; b.drawImage(img(rl.hi), 0, 0);
@@ -418,17 +423,18 @@ export class Poster {
     }
 
     // 0-1: the photo slides in from the right edge
-    const slide = S === 0 ? 1 - 0.42 * ease(T) : S === 1 ? 0.58 * (1 - ease(T)) : 0;
-    if (S >= 1 || T > 0) g.drawImage(img(this.base), slide * W, 0);
+    const slide = S === 0 ? 0.72 - 0.3 * ease(T) : S === 1 ? 0.42 * (1 - ease(T)) : 0;
+    g.drawImage(img(this.base), slide * W, 0);
 
-    // 3: the scan is dropped on and scaled up over the face; 4: colour range, invert, mask, 0% fill
-    if (S === 3 || (S === 4 && T < 0.5)) {
+    // 3: the scan is carried in, dropped and scaled up over the face
+    // 4: colour range on the holes, invert, the selection becomes a mask, then fill goes to 0%
+    if ((S === 3 && T >= 0.3) || (S === 4 && T < 0.75)) {
       const mask = this.laceMask(W, H);
-      const s = S === 3 ? 0.46 + 0.54 * ease(T) : 1;
+      const s = S === 3 ? 0.4 + 0.6 * ease(clamp((T - 0.3) / 0.7)) : 1;
       const cx = L.face.cx, cy = L.face.cy;
       g.save();
       g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy);
-      if (S === 3) {
+      if (S === 3 || T < 0.5) {
         const side = Math.max(W, H) * 1.5;
         g.beginPath(); g.rect(cx - side / 2, cy - side / 2, side, side); g.clip();
         g.drawImage(img(this.memo('laceTint', this.cache.get('mask')!.key, () => tintLace(this.create, mask))), 0, 0);

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 const b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-await p.goto('http://localhost:5171/?nocache=1');
+await p.goto('http://localhost:5171/studio.html?nocache=1');
 await p.waitForFunction(() => window.__app?.ready());
 const n = await p.locator('.sample:not(.add)').count();
 const out = {};

@@ -17,7 +17,7 @@ const presetName = (page: Page) => page.evaluate(() => (window as unknown as { _
 
 test('app loads with live library thumbnails and no console errors', async ({ page }) => {
   const errors = watchConsole(page);
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   await page.waitForFunction(() => (window as unknown as { __app: { thumbs: () => boolean } }).__app.thumbs(), null, { timeout: 30_000 });
   const cards = page.locator('.card canvas');
@@ -37,7 +37,7 @@ test('app loads with live library thumbnails and no console errors', async ({ pa
 
 test('keyboard: presets, tabs, layers, compare, undo', async ({ page }) => {
   const errors = watchConsole(page);
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   await page.keyboard.press('2');
   expect(await presetName(page)).toBe('Riso Pink and Blue');
@@ -69,7 +69,7 @@ test('keyboard: presets, tabs, layers, compare, undo', async ({ page }) => {
 });
 
 test('drag to compare moves the split', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   const frame = page.locator('.frame');
   const box = (await frame.boundingBox())!;
@@ -84,7 +84,7 @@ test('drag to compare moves the split', async ({ page }) => {
 
 test('preset JSON exports and imports back', async ({ page }) => {
   const errors = watchConsole(page);
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   await page.keyboard.press('4');
   await page.keyboard.press('e');
@@ -115,7 +115,7 @@ test('preset JSON exports and imports back', async ({ page }) => {
 test('stage preview matches the engine render for every library preset', async ({ page }) => {
   test.setTimeout(240_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   const n = await page.locator('.card').count();
   const diffs: string[] = [];
@@ -143,7 +143,7 @@ test('stage preview matches the engine render for every library preset', async (
 });
 
 test('PNG and MP4 export download', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio.html');
   await ready(page);
   await page.keyboard.press('e');
   await page.getByRole('button', { name: 'Original' }).click();

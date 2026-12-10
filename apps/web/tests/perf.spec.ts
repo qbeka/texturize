@@ -24,7 +24,7 @@ test('live UI overlay frame cost', async ({ page }) => {
 });
 
 test('app UI motion holds 60fps (tabs, layer expand, preset switch)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio.html');
   await page.waitForFunction(() => (window as unknown as { __app?: { thumbs: () => boolean } }).__app?.thumbs(), null, { timeout: 60_000 });
   await page.evaluate(() => {
     const w = window as unknown as { __iv: number[]; __run: boolean };

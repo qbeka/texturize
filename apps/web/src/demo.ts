@@ -69,7 +69,7 @@ async function page() {
   document.getElementById('demo')!.append(h('div', { class: 'd' },
     h('header', null,
       h('a', { class: 'mark', href: '/' }, h('i'), 'texturize'),
-      h('a', { class: 'open', href: '/' }, 'Open app')),
+      h('a', { class: 'open', href: '/studio.html' }, 'Open studio')),
     h('main', null,
       h('div', { class: 'head' }, h('div', null, title, meta), chips),
       h('div', { class: 'pair' },

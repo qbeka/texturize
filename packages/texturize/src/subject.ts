@@ -61,11 +61,13 @@ function load(o: DetectOptions): Promise<Detectors | null> {
   return detectors;
 }
 
-/** MediaPipe logs INFO lines through console.error; keep them out of the page's error log. */
+/** MediaPipe logs INFO and GL warning lines through console.error and warn; keep them out of the page's log. */
 async function quiet<T>(f: () => Promise<T> | T): Promise<T> {
-  const err = console.error;
-  console.error = (...a: unknown[]) => { if (typeof a[0] === 'string' && /^(INFO|W\d{4}|I\d{4})/.test(a[0])) return; err(...a); };
-  try { return await f(); } finally { console.error = err; }
+  const err = console.error, warn = console.warn;
+  const skip = (a: unknown[]) => typeof a[0] === 'string' && /^(INFO|W\d{4}|I\d{4})/.test(a[0]);
+  console.error = (...a: unknown[]) => { if (!skip(a)) err(...a); };
+  console.warn = (...a: unknown[]) => { if (!skip(a)) warn(...a); };
+  try { return await f(); } finally { console.error = err; console.warn = warn; }
 }
 
 const size = (img: Img) => ('naturalWidth' in img ? [img.naturalWidth, img.naturalHeight] : [img.width, img.height]) as [number, number];

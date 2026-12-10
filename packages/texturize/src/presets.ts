@@ -58,7 +58,6 @@ const RAW: Raw[] = [
     seed: 41,
     layers: [
       { type: 'halftone', params: { mode: 'cmyk', cell: 11, gain: 0.06, rough: 0.2, contrast: 1.3, angle: 45, paper: '#f7f3ea', flats: 2, kStart: 0.82 } },
-      { type: 'lines', params: { style: 'frame', color: '#141414', width: 4, size: 0.18, wobble: 0.1 } },
       { type: 'paper', params: { texture: 'procedural', tooth: 0.4, fibre: 0.3 } },
     ],
   },

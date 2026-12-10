@@ -21,20 +21,28 @@ export const letterpress: LayerDef = {
   ],
   glsl: /* glsl */ `
 // plate height at p: 1 where the plate touches the sheet. Soft at 'blur' units so walls have slope.
+// The screen never gets finer than 4 output pixels: below that a 45 degree screen beats against the
+// pixel grid into a coarse plaid on small prints (tiles, contact sheets). Small outputs keep the same
+// number of dots per pixel, so the whole print scales like a smaller sheet of the same plate.
+float cellUnits() { return max(u_cell, 4.0 / uUnit); }
 float plateAt(vec2 p, float blur) {
-  vec3 c = srcLod(p, log2(max(blur * uUnit, 1.0)));
-  float t = 1.0 - luma(c);
   vec2 q = p / uUnit;
   if (u_plate == PLATE_SOLID) {
+    vec3 c = srcLod(p, log2(max(blur * uUnit, 1.0)));
+    float t = 1.0 - luma(c);
     float w = 0.08 + blur * 0.03;
     return smoothstep(u_threshold - w, u_threshold + w, t);
   }
+  float cell = cellUnits(), k = cell / u_cell;
+  // the tone a dot carries is read at the scale of its cell, so fine detail can't alias through the screen
+  vec3 c = srcLod(p, log2(max(max(blur * uUnit, cell * uUnit * 0.3), 1.0)));
+  float t = 1.0 - luma(c);
   // 45 degree AM screen; the dot edge is softened by the same blur
   t = pow(clamp((t - 0.16) / 0.8, 0.0, 1.0), 0.85);
-  float thr = spotEq(rot(radians(45.0)) * q / u_cell);
-  // ink spreads unevenly into the fibres, so each dot edge is a little ragged
-  thr += (fbm3(q / 1.3, 122.0) - 0.5) * 0.22 + (vnoise(q / 0.6, 123.0) - 0.5) * 0.08;
-  float w = max(0.5 / (u_cell * uUnit), 0.02) + blur * 0.06;
+  float thr = spotEq(rot(radians(45.0)) * q / cell);
+  // ink spreads unevenly into the fibres, so each dot edge is a little ragged (scaled with the dots)
+  thr += (fbm3(q / (1.3 * k), 122.0) - 0.5) * 0.22 + (vnoise(q / (0.6 * k), 123.0) - 0.5) * 0.08;
+  float w = max(0.5 / (cell * uUnit), 0.02) + blur * 0.06;
   return smoothstep(thr - w, thr + w, t);
 }
 // impression depth at shape level: where the plate carries image at all, blurred by the sheet's cushion

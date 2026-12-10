@@ -1,31 +1,31 @@
 {
-  "date": "2026-12-10T20:19:53.595Z",
+  "date": "2026-12-10T20:33:45.987Z",
   "engine": {
     "size": "3840x2160",
     "layers": 5,
     "runs": [
+      15.8,
+      15.3,
+      15.2,
       14.5,
-      13.4,
-      13.7,
-      14,
-      12.9,
-      14.4,
-      13.5,
-      13.3,
-      13.8,
-      12.8,
-      14.1,
-      13.3
+      15.3,
+      14.9,
+      15.6,
+      15,
+      15.3,
+      14.7,
+      14.7,
+      15.6
     ],
-    "median": 13.7,
-    "min": 12.8,
-    "max": 14.5,
-    "readbackMs": 208.9,
-    "batch10PerFrameMs": 13.3,
-    "heroMedian": 14.6,
+    "median": 15.3,
+    "min": 14.5,
+    "max": 15.8,
+    "readbackMs": 205.4,
+    "batch10PerFrameMs": 15,
+    "heroMedian": 16.6,
     "eightK": {
       "size": "7680x4320",
-      "ms": 927.6
+      "ms": 819.3
     },
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)"
   },
@@ -39,30 +39,30 @@
       "meanMs": 16.67,
       "p95Ms": 16.7,
       "over20": 0,
-      "scriptMs": 0.013
+      "scriptMs": 0.023
     },
     "textured": {
       "frames": 181,
       "meanMs": 16.67,
       "p95Ms": 16.7,
       "over20": 0,
-      "scriptMs": 0.015
+      "scriptMs": 0.016
     },
-    "plateSetupMs": 184.4,
+    "plateSetupMs": 193.8,
     "plateRenderMsPerCard": [
-      11.8,
-      8,
-      8.4,
+      10.9,
+      7.9,
       9.5,
-      7.2,
-      7.1
+      8,
+      10.6,
+      7.3
     ],
-    "cycleDrawMs": 0
+    "cycleDrawMs": 0.017
   },
   "uiMotion": {
-    "frames": 255,
+    "frames": 254,
     "meanMs": 16.67,
-    "p95Ms": 16.8,
+    "p95Ms": 16.7,
     "over20": 0,
     "maxMs": 16.8
   }

@@ -1,7 +1,7 @@
 # texturize plan
 
 ## Goal
-A poster you make from your own photo, built step by step on an artboard the way a designer would build it by hand, then editable and exportable at print size. Underneath it, the studio: one WebGL2 engine that makes photos, posters and live web UI look printed.
+A poster you make from your own photo: drop it in and the finished poster is there at once, every part of it editable and exportable at print size. The reel-style build, step by step on an artboard with a cursor, is a demo at `/?demo`. Underneath it, the studio: one WebGL2 engine that makes photos, posters and live web UI look printed.
 
 ## Research notes
 
@@ -18,6 +18,8 @@ How the best tools get a print look, and what I take from each.
 - **Pure CSS fallback**: SVG filters can do a real halftone (luma + tiled radial dot via feImage/feTile + arithmetic composite + steep transfer = threshold), duotone (feComponentTransfer tables), misregistration (feOffset per channel) and grain (feTurbulence). These run on DOM in every browser.
 
 ## Poster decisions
+- **Product first, demo apart**: the staged build is a pleasure to watch once and a wait every time after, so `/` opens on the sample poster beside a drop target and never plays it. The build steps live on as layer toggles in Tune.
+- **No dead ends on import**: anything over 4096 px is scaled down before detection and drawing, a photo under 1200 px renders with a note that the print will look soft, a file that isn't an image says so and leaves the poster alone, and a photo with no face found opens a box to drag onto the face. A skin-tone guess places that box when it lands near the middle; otherwise it starts centred.
 - **Canvas2D, not the WebGL engine**: the poster is a fixed composition with type, clipped lenses and a relief, all of which Canvas2D does directly, and it runs unchanged in Node through `@napi-rs/canvas` for the CLI. Every canvas comes from a `createCanvas` factory.
 - **The build is a pure function of `{ step, t }`**: twelve steps from the title card to the reveal. The workspace drives `t` from a clock, the Tune bar scrubs it, and tests and the lab draw any state directly.
 - **Filet lace**: the damask ornament is rasterised onto a 40 × 40 cell grid, which reads as crochet at poster scale and stays crisp at print size. The museum scans stay as choices, and your own scan goes through the same levels and mask.

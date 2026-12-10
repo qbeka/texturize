@@ -11,6 +11,7 @@ import { damaskTile } from './damask.js';
 
 export type { CanvasLike, CreateCanvas, Source } from './canvas.js';
 export { filetMotif, drawFilet } from './lace.js';
+export { guessFace } from './face.js';
 export { damaskTile } from './damask.js';
 
 export interface PosterCircle {
@@ -45,9 +46,14 @@ export interface PosterOptions {
   grain: number;
   /** Face framing: zoom 1 makes the face 62% of the width; x, y place its centre (fractions); rotate in degrees. */
   photo: { zoom: number; x: number; y: number; rotate: number };
-  brows: boolean;
+  /** Turn single layers of the finished poster off, like hiding a layer in an editor. */
+  layers: PosterLayers;
   circles: [PosterCircle, PosterCircle];
 }
+
+/** The layers of the finished poster, bottom to top under the lenses, then on top of them. */
+export interface PosterLayers { pen: boolean; lace: boolean; dots: boolean; lenses: boolean; words: boolean; copy: boolean; tiles: boolean; grain: boolean }
+export const POSTER_LAYERS = ['pen', 'lace', 'dots', 'lenses', 'words', 'copy', 'tiles', 'grain'] as const;
 
 export interface PosterSubject {
   face?: { x: number; y: number; w: number; h: number };
@@ -67,7 +73,7 @@ export const POSTER_DEFAULTS: PosterOptions = {
   dots: 0.4,
   grain: 0.75,
   photo: { zoom: 1.2, x: 0.55, y: 0.43, rotate: 0 },
-  brows: true,
+  layers: { pen: true, lace: true, dots: true, lenses: true, words: true, copy: true, tiles: true, grain: true },
   circles: [
     { x: 0.6, y: 0.39, r: 0.33, zoom: 1.3, dx: -0.26, dy: 0.06 },
     { x: 0.22, y: 0.42, r: 0.22, zoom: 1.2, dx: 0.3, dy: 0.18 },
@@ -397,8 +403,11 @@ export class Poster {
     ctx2d(target).drawImage(img(this.photoLayer(target.width, target.height)), 0, 0);
   }
 
-  /** Render to a canvas at its own size. `state` stops the build partway (default: the finished poster). */
-  draw(target: CanvasLike, state: PosterState = POSTER_FINAL) {
+  /**
+   * Render to a canvas at its own size. `state` stops the build partway (default: the finished poster).
+   * `draft` skips the relief and dots, which depend on where the photo sits, for frames while it moves.
+   */
+  draw(target: CanvasLike, state: PosterState = POSTER_FINAL, draft = false) {
     const W = target.width, H = target.height, g = ctx2d(target), o = this.options, u = W / 1000;
     const S = Math.round(state.step), T = clamp(state.t);
     const p = (k: number) => (S > k ? 1 : S === k ? T : 0);
@@ -413,14 +422,15 @@ export class Poster {
     const b = ctx2d(this.base);
     b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
     b.drawImage(img(this.photoLayer(W, H)), 0, 0);
-    if (o.brows && p(2) > 0) this.drawBrows(b, W, H, p(2));
-    if (S >= 5 || (S === 4 && T >= 0.75)) {
+    const on = o.layers;
+    if (on.pen && p(2) > 0) this.drawBrows(b, W, H, p(2));
+    if (!draft && on.lace && o.relief > 0 && (S >= 5 || (S === 4 && T >= 0.75))) {
       const rl = this.reliefLayer(W, H);
       b.globalCompositeOperation = 'multiply'; b.drawImage(img(rl.lo), 0, 0);
       b.globalCompositeOperation = 'screen'; b.drawImage(img(rl.hi), 0, 0);
       b.globalCompositeOperation = 'source-over';
     }
-    if (p(5) > 0 && o.dots > 0) {
+    if (!draft && on.dots && p(5) > 0 && o.dots > 0) {
       b.globalCompositeOperation = 'multiply';
       b.globalAlpha = o.dots * 0.4 * out(p(5));
       b.drawImage(img(this.dotLayer(W, H)), 0, 0);
@@ -448,7 +458,7 @@ export class Poster {
     }
 
     // 6: two lenses, each holding a bigger copy of the same face
-    if (p(6) > 0) {
+    if (on.lenses && p(6) > 0) {
       const k = [back(clamp(p(6) / 0.5)), back(clamp((p(6) - 0.5) / 0.5))];
       o.circles.forEach((c, i) => { if (k[i] > 0) this.drawCircle(g, this.base!, c, W, H, k[i], L.face); });
     }
@@ -457,14 +467,14 @@ export class Poster {
     if (S <= 3) this.drawTitle(g, L, u);
 
     // 7: the word on its guide, twice light and once bold
-    if (p(7) > 0) this.drawWords(g, L, u, p(7));
+    if (on.words && p(7) > 0) this.drawWords(g, L, u, p(7));
     // 8: headline and body
-    if (p(8) > 0) this.drawCopy(g, L, u, p(8));
+    if (on.copy && p(8) > 0) this.drawCopy(g, L, u, p(8));
     // 9: one tile dropped and sized, then duplicated
-    if (p(9) > 0) this.drawTiles(g, L, p(9));
+    if (on.tiles && p(9) > 0) this.drawTiles(g, L, p(9));
 
     // 10: grey paper laid over everything, then set to overlay
-    if (p(10) > 0 && o.grain > 0) {
+    if (on.grain && p(10) > 0 && o.grain > 0) {
       const gr = this.grainLayer(W, H);
       if (S === 10 && T < 0.45) {
         g.drawImage(img(gr), 0, 0);
@@ -698,6 +708,7 @@ function mergeOptions(a: PosterOptions, b: Partial<PosterOptions>): PosterOption
   return {
     ...a, ...b,
     photo: { ...a.photo, ...(b.photo ?? {}) },
+    layers: { ...a.layers, ...(b.layers ?? {}) },
     circles: c ? [{ ...a.circles[0], ...c[0] }, { ...a.circles[1], ...c[1] }] : [{ ...a.circles[0] }, { ...a.circles[1] }],
   };
 }
@@ -739,14 +750,20 @@ export function sanitizePosterOptions(v: Record<string, unknown>): Partial<Poste
   str('title', 60); str('headline', 120); str('body', 600); str('word', 24); str('lace', 60);
   if (typeof v.accent === 'string' && /^#[0-9a-f]{6}$/i.test(v.accent)) o.accent = v.accent;
   num('seed', 0, 1e9); num('laceScale', 4, 80); num('relief', 0, 1); num('dots', 0, 1); num('grain', 0, 1);
-  if (typeof v.brows === 'boolean') o.brows = v.brows;
+  const ly = v.layers as Record<string, unknown> | undefined;
+  if (ly && typeof ly === 'object') {
+    const l: Partial<PosterLayers> = {};
+    for (const k of POSTER_LAYERS) if (typeof ly[k] === 'boolean') l[k] = ly[k] as boolean;
+    o.layers = { ...POSTER_DEFAULTS.layers, ...l };
+  }
+  if (v.brows === false) o.layers = { ...(o.layers ?? POSTER_DEFAULTS.layers), pen: false };
   const ph = v.photo as Record<string, number> | undefined;
   if (ph && typeof ph === 'object') o.photo = { zoom: clamp(+ph.zoom || 1, 0.3, 4), x: clamp(+ph.x || 0.5), y: clamp(+ph.y || 0.5), rotate: clamp(+ph.rotate || 0, -45, 45) };
   if (Array.isArray(v.circles) && v.circles.length === 2) {
     o.circles = v.circles.map((c: Record<string, number>, i: number) => {
       const d = POSTER_DEFAULTS.circles[i];
       const n = (k: keyof PosterCircle, a: number, b: number) => (typeof c?.[k] === 'number' && Number.isFinite(c[k]) ? clamp(c[k], a, b) : d[k]);
-      return { x: n('x', -0.2, 1.2), y: n('y', -0.2, 1.2), r: n('r', 0.04, 0.8), zoom: n('zoom', 0.5, 3), dx: n('dx', -0.5, 0.5), dy: n('dy', -0.5, 0.5) };
+      return { x: n('x', -0.2, 1.2), y: n('y', -0.2, 1.2), r: n('r', 0.04, 0.8), zoom: n('zoom', 0.5, 3), dx: n('dx', -1.5, 1.5), dy: n('dy', -1.5, 1.5) };
     }) as [PosterCircle, PosterCircle];
   }
   return o;

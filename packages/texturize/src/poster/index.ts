@@ -5,13 +5,13 @@
 //   poster.setPhoto(image, subject);
 //   poster.draw(canvas);                       // the finished poster at the canvas size
 //   poster.draw(canvas, { step: 6, t: 0.5 });  // halfway through the circles
-import { blur, ctx2d, defaultCreateCanvas, finish, readable, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas';
-import { drawFilet, drawScanMask, maskOf, reliefSteps, threadsOnly, tintLace } from './lace';
-import { damaskTile } from './damask';
+import { blur, ctx2d, defaultCreateCanvas, finish, readable, img, rng, sizeOf, hexRgb, type CanvasLike, type CreateCanvas, type Ctx, type Source } from './canvas.js';
+import { drawFilet, drawScanMask, maskOf, reliefSteps, threadsOnly, tintLace } from './lace.js';
+import { damaskTile } from './damask.js';
 
-export type { CanvasLike, CreateCanvas, Source } from './canvas';
-export { filetMotif, drawFilet } from './lace';
-export { damaskTile } from './damask';
+export type { CanvasLike, CreateCanvas, Source } from './canvas.js';
+export { filetMotif, drawFilet } from './lace.js';
+export { damaskTile } from './damask.js';
 
 export interface PosterCircle {
   /** Centre, as a fraction of the artboard width and height. */
@@ -587,6 +587,19 @@ export class Poster {
     g.restore();
   }
 
+  /** Whether the photo under a box is dark, so type set there needs light ink to read. */
+  private darkUnder(b: Box, W: number, H: number): boolean {
+    const o = this.options.photo;
+    return this.memo(`ground:${Math.round(b.x)}:${Math.round(b.y)}`, `${W}x${H}:${o.zoom}:${o.x}:${o.y}:${o.rotate}:${Math.round(b.w)}:${Math.round(b.h)}`, () => {
+      const c = readable(this.create(6, 6)), g = ctx2d(c);
+      g.drawImage(img(this.photoLayer(W, H)), b.x, b.y, Math.max(1, b.w), Math.max(1, b.h), 0, 0, 6, 6);
+      const d = g.getImageData(0, 0, 6, 6).data;
+      let l = 0;
+      for (let i = 0; i < d.length; i += 4) l += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      return l / 36 < 110;
+    });
+  }
+
   private drawWords(g: Ctx, L: PosterLayout, u: number, t: number) {
     const word = this.options.word.toUpperCase();
     L.words.forEach((wd, i) => {
@@ -596,7 +609,8 @@ export class Poster {
       const size = (wd.bold ? 15 : 10) * u;
       g.save();
       g.font = `${wd.bold ? 800 : 500} ${size}px ${this.fonts.sans}`;
-      g.fillStyle = wd.bold ? '#121212' : 'rgba(40, 36, 34, 0.62)';
+      const dark = this.darkUnder(wd, g.canvas.width, g.canvas.height);
+      g.fillStyle = dark ? (wd.bold ? '#f4efe9' : 'rgba(244, 239, 233, 0.72)') : wd.bold ? '#121212' : 'rgba(40, 36, 34, 0.62)';
       g.textBaseline = 'middle';
       const cx = wd.x + wd.w / 2;
       if (wd.down) { g.translate(cx, wd.y); g.rotate(Math.PI / 2); }
@@ -610,8 +624,9 @@ export class Poster {
     const c = L.copy;
     const all = [...c.headline, ...c.body].reduce((n, l) => n + l.length + 1, 0);
     let budget = t >= 1 ? Infinity : Math.ceil(all * t);
+    const dark = this.darkUnder(c, g.canvas.width, g.canvas.height);
     g.save();
-    g.fillStyle = '#141414';
+    g.fillStyle = dark ? '#f4efe9' : '#141414';
     g.textBaseline = 'alphabetic';
     g.font = `italic 800 ${c.hSize}px ${this.fonts.sans}`;
     c.headline.forEach((line, i) => {
@@ -620,7 +635,7 @@ export class Poster {
       drawTracked(g, s, c.x, c.y + c.hSize * 0.9 + i * c.hLead, c.hSize * 0.04);
     });
     g.font = `400 ${c.bSize}px ${this.fonts.mono}`;
-    g.fillStyle = 'rgba(30, 28, 26, 0.86)';
+    g.fillStyle = dark ? 'rgba(244, 239, 233, 0.9)' : 'rgba(30, 28, 26, 0.86)';
     c.body.forEach((line, i) => {
       if (budget <= 0) return;
       const s = line.slice(0, budget); budget -= line.length + 1;
@@ -712,11 +727,12 @@ export function decodePosterOptions(s: string): Partial<PosterOptions> {
     const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
     const json = decodeURIComponent(escape(atob(b64)));
     const v = JSON.parse(json);
-    return v && typeof v === 'object' ? sanitize(v) : {};
+    return v && typeof v === 'object' ? sanitizePosterOptions(v) : {};
   } catch { return {}; }
 }
 
-function sanitize(v: Record<string, unknown>): Partial<PosterOptions> {
+/** Keep only known, well-typed poster options from untrusted JSON, clamped to their ranges. */
+export function sanitizePosterOptions(v: Record<string, unknown>): Partial<PosterOptions> {
   const o: Partial<PosterOptions> = {};
   const str = (k: keyof PosterOptions, max = 400) => { if (typeof v[k] === 'string') (o as Record<string, unknown>)[k] = (v[k] as string).slice(0, max); };
   const num = (k: keyof PosterOptions, a: number, b: number) => { if (typeof v[k] === 'number' && Number.isFinite(v[k])) (o as Record<string, unknown>)[k] = clamp(v[k] as number, a, b); };

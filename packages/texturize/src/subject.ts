@@ -14,6 +14,12 @@ export interface DetectOptions {
   wasmBase?: string;
   /** Folder with blaze_face_short_range.tflite and selfie_segmenter.tflite. Default: Google's model bucket. */
   modelBase?: string;
+  /**
+   * Hand the models over as bytes instead of a folder URL, for hosts that won't serve .tflite files
+   * (e.g. models shipped as base64 text and decoded here). Called with 'blaze_face_short_range' and
+   * 'selfie_segmenter'. Takes precedence over modelBase.
+   */
+  loadModel?: (name: 'blaze_face_short_range' | 'selfie_segmenter') => Promise<Uint8Array>;
   /** Skip MediaPipe and use the saliency fallback only. */
   fallbackOnly?: boolean;
 }
@@ -34,12 +40,15 @@ function load(o: DetectOptions): Promise<Detectors | null> {
       try {
         const v: Vision = await import('@mediapipe/tasks-vision');
         const files = await v.FilesetResolver.forVisionTasks(o.wasmBase ?? CDN_WASM);
+        const asset = async (name: 'blaze_face_short_range' | 'selfie_segmenter', url: string) => o.loadModel
+          ? { modelAssetBuffer: await o.loadModel(name) }
+          : { modelAssetPath: o.modelBase ? `${o.modelBase}/${name}.tflite` : url };
         const face = await v.FaceDetector.createFromOptions(files, {
-          baseOptions: { modelAssetPath: o.modelBase ? `${o.modelBase}/blaze_face_short_range.tflite` : FACE_MODEL, delegate: 'CPU' },
+          baseOptions: { ...(await asset('blaze_face_short_range', FACE_MODEL)), delegate: 'CPU' },
           runningMode: 'IMAGE', minDetectionConfidence: 0.4,
         });
         const seg = await v.ImageSegmenter.createFromOptions(files, {
-          baseOptions: { modelAssetPath: o.modelBase ? `${o.modelBase}/selfie_segmenter.tflite` : SEG_MODEL, delegate: 'CPU' },
+          baseOptions: { ...(await asset('selfie_segmenter', SEG_MODEL)), delegate: 'CPU' },
           runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false,
         });
         return { face, seg };

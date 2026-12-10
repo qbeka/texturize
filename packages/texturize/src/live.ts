@@ -128,6 +128,7 @@ function bgHex(el: HTMLElement): string {
 
 const SURFACE = new Set(['paper', 'fabric', 'texture']);
 const GRAIN = new Set(['grain']);
+const SCREENED = new Set(['halftone', 'riso', 'xerox', 'dither', 'screenprint', 'letterpress']);
 
 export function texturize(el: HTMLElement, presetIn: Preset | string, opts: LiveOptions = {}): LiveHandle {
   const mode = opts.mode ?? 'backdrop';
@@ -264,16 +265,22 @@ export function texturize(el: HTMLElement, presetIn: Preset | string, opts: Live
       surfTarget.getContext('2d')!.drawImage(tx.canvas as CanvasImageSource, 0, 0);
       if (mode === 'backdrop') {
         underTone.getContext('2d')!.drawImage(tx.canvas as CanvasImageSource, 0, 0);
+        // only a screen needs holes behind text; a plain tone (gradient map, grain) would just show the
+        // untoned stock there as a pale halo around every line
+        const screened = preset.layers.some((l) => l.enabled && SCREENED.has(l.type));
+        if (!screened) Object.assign(underTone.style, { maskImage: 'none', webkitMaskImage: 'none' });
         // a CSS mask applies after the filter, so the holes behind text stay clean (no screened fringe)
-        const mk = document.createElement('canvas');
-        mk.width = Math.ceil(r.width); mk.height = Math.ceil(r.height);
-        const m = mk.getContext('2d')!;
-        m.fillStyle = '#fff'; m.fillRect(0, 0, mk.width, mk.height);
-        m.globalCompositeOperation = 'destination-out';
-        m.filter = 'blur(4px)';
-        for (const b of text) m.fillRect(b.x - 6, b.y - 4, b.w + 12, b.h + 8);
-        const url = `url(${mk.toDataURL()})`;
-        Object.assign(underTone.style, { maskImage: url, webkitMaskImage: url, maskSize: '100% 100%', webkitMaskSize: '100% 100%' });
+        else {
+          const mk = document.createElement('canvas');
+          mk.width = Math.ceil(r.width); mk.height = Math.ceil(r.height);
+          const m = mk.getContext('2d')!;
+          m.fillStyle = '#fff'; m.fillRect(0, 0, mk.width, mk.height);
+          m.globalCompositeOperation = 'destination-out';
+          m.filter = 'blur(4px)';
+          for (const b of text) m.fillRect(b.x - 6, b.y - 4, b.w + 12, b.h + 8);
+          const url = `url(${mk.toDataURL()})`;
+          Object.assign(underTone.style, { maskImage: url, webkitMaskImage: url, maskSize: '100% 100%', webkitMaskSize: '100% 100%' });
+        }
       }
     }
     // ink layers (lace, lines, dust) matted from renders on white and on black

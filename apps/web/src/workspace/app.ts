@@ -76,6 +76,8 @@ export class Workspace implements TuneHost {
   private sel = 0;
   /** A lens shows its transform box only once someone picks it. */
   private picked = false;
+  private viaKeys = false;
+  private lastPointer = 0;
   private drag: null | { kind: 'move' | 'size' | 'face' | 'photo'; i: number; x: number; y: number; start: PosterOptions } = null;
   private snaps: { x: number[]; y: number[] } = { x: [], y: [] };
   private dragBadge: { x: number; y: number; text: string } | null = null;
@@ -98,7 +100,9 @@ export class Workspace implements TuneHost {
     if (q.get('p')) void this.ensureLace(this.poster.options.lace);
     void document.fonts.ready.then(() => { this.dirty = true; });
     new ResizeObserver(() => this.layout()).observe(this.ws);
-    for (const ev of ['focus', 'blur']) this.canvas.addEventListener(ev, () => { this.dirty = true; });
+    addEventListener('pointerdown', () => { this.lastPointer = performance.now(); }, true);
+    this.canvas.addEventListener('focus', () => { this.viaKeys = performance.now() - this.lastPointer > 300; this.dirty = true; });
+    this.canvas.addEventListener('blur', () => { this.dirty = true; });
     this.bindKeys();
     this.bindPointer();
     this.bindDrop();
@@ -283,7 +287,11 @@ export class Workspace implements TuneHost {
     const before = JSON.stringify(this.poster.options);
     if (!this.pending) this.pending = before;
     if (o.lace && o.lace !== this.poster.options.lace) {
-      void this.ensureLace(o.lace).then((ok) => { if (ok) { this.poster.set({ lace: o.lace }); this.rewarm(); this.dirty = true; this.tune.refresh(); } });
+      const lace = o.lace;
+      void this.ensureLace(lace).then((ok) => {
+        if (!ok) { toast('Could not load that lace'); return; }
+        this.poster.set({ lace }); this.rewarm(); this.dirty = true; this.tune.refresh();
+      });
       o = { ...o }; delete o.lace;
     }
     this.poster.set(o);
@@ -457,7 +465,7 @@ export class Workspace implements TuneHost {
       if (mod) return;
       if (t.getAttribute('role') === 'slider') return;
       if (e.key === ' ') { e.preventDefault(); this.togglePlay(); return; }
-      if (t === this.canvas && /^Arrow/.test(e.key)) { e.preventDefault(); this.nudge(e.key, e.shiftKey); return; }
+      if (t === this.canvas && (this.picked || this.keyFocus()) && /^Arrow/.test(e.key)) { e.preventDefault(); this.nudge(e.key, e.shiftKey); return; }
       if (e.key === 'ArrowRight') { e.preventDefault(); this.scrub(Math.min(STEPS, Math.floor(this.p) + 1), true); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); this.scrub(Math.max(0, Math.ceil(this.p) - 1), true); }
       else if (e.key === 'Home') this.scrub(0, true);
@@ -469,6 +477,9 @@ export class Workspace implements TuneHost {
   }
 
   /** Arrow keys on the artboard move the selected lens; with Shift they move the face inside it. */
+  /** The artboard was reached with the keyboard, not a click. */
+  private keyFocus() { return document.activeElement === this.canvas && this.viaKeys; }
+
   private nudge(key: string, face: boolean) {
     this.picked = true;
     if (this.play || this.p < STEPS) this.scrub(STEPS, true);
@@ -652,8 +663,8 @@ export class Workspace implements TuneHost {
       photoThumb: this.photoThumb,
     };
     if (this.p < STEPS) this.overlay.render(step, t, scene);
-    else if (!this.picked && document.activeElement !== this.canvas) this.overlay.hide();
-    else this.overlay.editing(scene, { sel: this.sel, active: !!this.drag, snapX: this.snaps.x, snapY: this.snaps.y, badge: this.dragBadge, pin: this.pinAt(this.sel, L), showPin: this.drag?.kind === 'face' || this.drag?.kind === 'move' || this.drag?.kind === 'size' || document.activeElement === this.canvas });
+    else if (!this.picked && !this.keyFocus()) this.overlay.hide();
+    else this.overlay.editing(scene, { sel: this.sel, active: !!this.drag, snapX: this.snaps.x, snapY: this.snaps.y, badge: this.dragBadge, pin: this.pinAt(this.sel, L), showPin: this.drag?.kind === 'face' || this.drag?.kind === 'move' || this.drag?.kind === 'size' || this.keyFocus() });
   }
 
   get debug() {
@@ -665,6 +676,7 @@ export class Workspace implements TuneHost {
       skip: () => this.scrub(STEPS, true),
       board: () => this.board,
       link: () => this.link(),
+      layout: () => this.poster.layout(this.board.w, this.board.h),
     };
   }
 }

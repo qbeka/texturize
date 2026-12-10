@@ -1,7 +1,7 @@
 // A red damask tile drawn from curves: a rosette, acanthus leaves and scrolls on the diagonals, a
 // fleur on each edge that meets its neighbour, quarter rosettes in the corners. Drawn on one eighth of
 // the tile and mirrored, then printed in two inks with a little misregistration and ink starvation.
-import { ctx2d, mixHex, rng, type CanvasLike, type CreateCanvas, type Ctx } from './canvas';
+import { ctx2d, mixHex, rng, type CanvasLike, type CreateCanvas, type Ctx } from './canvas.js';
 
 function eighth(g: Ctx, bold: number) {
   // all coordinates in tile units: centre (0,0), edge at 0.5. `bold` also strokes every fill, which

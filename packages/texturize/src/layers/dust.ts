@@ -1,4 +1,4 @@
-import type { LayerDef } from '../types';
+import type { LayerDef } from '../types.js';
 
 export const dust: LayerDef = {
   type: 'dust',

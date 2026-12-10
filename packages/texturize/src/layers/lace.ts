@@ -1,4 +1,4 @@
-import type { LayerDef } from '../types';
+import type { LayerDef } from '../types.js';
 
 export const lace: LayerDef = {
   type: 'lace',

@@ -2,8 +2,8 @@
 // blocks, like the scan in the reference), or any lace scan the user brings. Both end up as a thread
 // mask (1 = thread), and the mask becomes an emboss: the lace layer at 0% fill with a bevel, so only
 // its relief stays on the skin.
-import { blurSteps, ctx2d, finish, img, rng, sizeOf, type CanvasLike, type CreateCanvas, type Source } from './canvas';
-import { ornament } from './damask';
+import { blurSteps, ctx2d, finish, img, rng, sizeOf, type CanvasLike, type CreateCanvas, type Source } from './canvas.js';
+import { ornament } from './damask.js';
 
 /**
  * Filled cells of one filet tile, n x n: the damask ornament rasterised onto the mesh, the way filet

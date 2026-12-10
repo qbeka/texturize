@@ -7,7 +7,7 @@
  * the subject box against the background and guesses the head from it.
  */
 import type { FaceDetector, ImageSegmenter, Detection } from '@mediapipe/tasks-vision';
-import type { Subject } from './types';
+import type { Subject } from './types.js';
 
 export interface DetectOptions {
   /** Folder with the MediaPipe wasm files. Default: jsDelivr for the installed version. */

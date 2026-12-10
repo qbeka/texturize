@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS } from './presets';
-import { LAYERS } from './layers/index';
-import { createLayer, normalizePreset, parsePreset, serializePreset, PresetError } from './schema';
-import { mix32 } from './engine';
+import { PRESETS } from './presets.js';
+import { LAYERS } from './layers/index.js';
+import { createLayer, normalizePreset, parsePreset, serializePreset, PresetError } from './schema.js';
+import { mix32 } from './engine.js';
 
 describe('preset schema', () => {
   it('round-trips every library preset through JSON', () => {

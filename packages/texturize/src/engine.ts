@@ -1,9 +1,9 @@
-import { LAYERS } from './layers/index';
-import { COPY_FRAG, MAIN, OUT_FRAG, PRELUDE, VERT } from './prelude';
-import { BLEND_MODES, type Layer, type LayerDef, type Preset, type RenderOptions, type Subject } from './types';
-import { presetByName } from './presets';
-import { placeClear } from './place';
-import { TEXTURES } from './textures';
+import { LAYERS } from './layers/index.js';
+import { COPY_FRAG, MAIN, OUT_FRAG, PRELUDE, VERT } from './prelude.js';
+import { BLEND_MODES, type Layer, type LayerDef, type Preset, type RenderOptions, type Subject } from './types.js';
+import { presetByName } from './presets.js';
+import { placeClear } from './place.js';
+import { TEXTURES } from './textures.js';
 
 /** The CC0 scans ship inside the package (texturize/textures); bundlers rewrite this URL. */
 const DEFAULT_ASSETS = new URL('../textures/', import.meta.url).href;
@@ -16,8 +16,8 @@ function shippedTexture(base: string, key: string): { url: string; heightUrl?: s
     heightUrl: f.includes('h') ? `${base}${key}.height.webp` : undefined,
   };
 }
-import { hexToRgb } from './color';
-import { BLUE_NOISE_B64, BLUE_NOISE_SIZE } from './bluenoise';
+import { hexToRgb } from './color.js';
+import { BLUE_NOISE_B64, BLUE_NOISE_SIZE } from './bluenoise.js';
 
 export type SourceInput = TexImageSource | { width: number; height: number; color: string };
 

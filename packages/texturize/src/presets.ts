@@ -1,5 +1,5 @@
-import { normalizePreset, PresetError } from './schema';
-import type { Preset } from './types';
+import { normalizePreset, PresetError } from './schema.js';
+import type { Preset } from './types.js';
 
 type Raw = { name: string; seed: number; loop?: { fps: number; frames: number }; layers: { type: string; [k: string]: unknown }[] };
 

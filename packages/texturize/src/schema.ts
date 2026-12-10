@@ -1,6 +1,6 @@
-import { LAYERS } from './layers/index';
-import { BLEND_MODES, type BlendMode, type Layer, type ParamSpec, type ParamValue, type Preset } from './types';
-import { isHex } from './color';
+import { LAYERS } from './layers/index.js';
+import { BLEND_MODES, type BlendMode, type Layer, type ParamSpec, type ParamValue, type Preset } from './types.js';
+import { isHex } from './color.js';
 
 export class PresetError extends Error {}
 

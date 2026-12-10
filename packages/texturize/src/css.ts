@@ -6,11 +6,11 @@
  * well (lace, line accents, dust, scans) can be baked into a plate image and
  * passed in as `plateUrl`; it is multiplied on top inside the same filter.
  */
-import { LAYERS } from './layers/index';
-import { hexToRgb, sampleStops, type RGB } from './color';
-import { slugOf } from './presets';
-import { normalizePreset } from './schema';
-import type { Layer, Preset } from './types';
+import { LAYERS } from './layers/index.js';
+import { hexToRgb, sampleStops, type RGB } from './color.js';
+import { slugOf } from './presets.js';
+import { normalizePreset } from './schema.js';
+import type { Layer, Preset } from './types.js';
 
 export interface CSSOptions {
   /** Reference short side in CSS px used to convert units to px (default 600). */

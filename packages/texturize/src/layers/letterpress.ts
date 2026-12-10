@@ -1,4 +1,4 @@
-import type { LayerDef } from '../types';
+import type { LayerDef } from '../types.js';
 
 // Letterpress: a relief plate inked and pressed into soft cotton stock.
 // The plate (halftone or solid) debosses the sheet; light rakes across the impression walls;

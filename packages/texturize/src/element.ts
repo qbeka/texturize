@@ -4,9 +4,9 @@
  * preset: a library name or slug, `#id` of a `<script type="application/json">` holding preset JSON,
  * or a URL ending in .json.
  */
-import { texturize, type LiveHandle } from './live';
-import { parsePreset } from './schema';
-import type { Preset } from './types';
+import { texturize, type LiveHandle } from './live.js';
+import { parsePreset } from './schema.js';
+import type { Preset } from './types.js';
 
 async function loadPreset(ref: string): Promise<Preset | string> {
   if (ref.startsWith('#')) {

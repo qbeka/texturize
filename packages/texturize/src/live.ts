@@ -8,13 +8,13 @@
  * animated plate pre-renders a few frames and cycles them, so a frame costs one
  * drawImage at most. Without WebGL2 the plate falls back to CSS grain.
  */
-import { Texturizer, mix32, type TextureResolver } from './engine';
-import { LAYERS } from './layers/index';
-import { presetByName } from './presets';
-import { normalizePreset, parsePreset } from './schema';
-import { toCSS } from './css';
-import { rgbToHex } from './color';
-import type { Preset } from './types';
+import { Texturizer, mix32, type TextureResolver } from './engine.js';
+import { LAYERS } from './layers/index.js';
+import { presetByName } from './presets.js';
+import { normalizePreset, parsePreset } from './schema.js';
+import { toCSS } from './css.js';
+import { rgbToHex } from './color.js';
+import type { Preset } from './types.js';
 
 export interface LiveOptions {
   /** backdrop: texture sits between the element background and its content. overlay: multiplied over everything. */
@@ -43,7 +43,7 @@ const KEEP = '[data-texture-keep], button, a, input, select, textarea, label, h1
 /** Graphics that keep their tone but must not be covered by collage pieces: charts, images, icons. */
 const AVOID = 'svg, img, video, canvas:not([data-texturize]), [role=img], [data-texture-avoid]';
 
-import { placeClear, type Rect } from './place';
+import { placeClear, type Rect } from './place.js';
 
 /** Boxes (relative to el) that collage must not cover: matching elements plus any element holding text directly. */
 /** Largest descendants with no text and no readable content inside: charts, images, fills. */

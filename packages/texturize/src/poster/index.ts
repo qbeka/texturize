@@ -73,7 +73,7 @@ export const POSTER_DEFAULTS: PosterOptions = {
   dots: 0.4,
   grain: 0.75,
   photo: { zoom: 1.2, x: 0.55, y: 0.43, rotate: 0 },
-  layers: { pen: true, lace: true, dots: true, lenses: true, words: true, copy: true, tiles: true, grain: true },
+  layers: { pen: true, lace: true, dots: true, lenses: false, words: true, copy: true, tiles: true, grain: true },
   circles: [
     { x: 0.6, y: 0.39, r: 0.33, zoom: 1.3, dx: -0.26, dy: 0.06 },
     { x: 0.22, y: 0.42, r: 0.22, zoom: 1.2, dx: 0.3, dy: 0.18 },

@@ -36,10 +36,10 @@ describe('share codes', () => {
   });
 
   it('keep layer toggles and a face far inside a lens', () => {
-    const o = { ...POSTER_DEFAULTS, layers: { ...POSTER_DEFAULTS.layers, lenses: false } };
+    const o = { ...POSTER_DEFAULTS, layers: { ...POSTER_DEFAULTS.layers, lenses: true } };
     o.circles = [{ ...o.circles[0], dx: -1.2 }, o.circles[1]];
     const back = decodePosterOptions(encodePosterOptions(o));
-    expect(back.layers!.lenses).toBe(false);
+    expect(back.layers!.lenses).toBe(true);
     expect(back.layers!.pen).toBe(true);
     expect(back.circles![0].dx).toBe(-1.2);
     expect(sanitizePosterOptions({ layers: { grain: 'no', dots: false } }).layers).toEqual({ ...POSTER_DEFAULTS.layers, dots: false });

@@ -155,13 +155,15 @@ test('layers turn single parts of the poster off and on, and undo brings them ba
   await finished(page);
   const shot = () => page.locator('.board canvas').screenshot();
   const a = await shot();
-  await page.locator('.tune').getByRole('button', { name: 'lenses', exact: true }).click();
+  // lenses start off: a general texture tool, the lens layer is one a person turns on
   expect(await ws(page, (w) => w.options().layers.lenses)).toBe(false);
-  await expect(page.locator('.tune').getByRole('button', { name: 'lenses', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('.tune').getByRole('button', { name: 'lenses', exact: true }).click();
+  expect(await ws(page, (w) => w.options().layers.lenses)).toBe(true);
+  await expect(page.locator('.tune').getByRole('button', { name: 'lenses', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const b = await shot();
   expect(b.equals(a)).toBe(false);
   await page.keyboard.press('Meta+z');
-  expect(await ws(page, (w) => w.options().layers.lenses)).toBe(true);
+  expect(await ws(page, (w) => w.options().layers.lenses)).toBe(false);
 });
 
 test('demo: the build shows the title and the photo inside the first second, console clean', async ({ page }) => {
@@ -215,6 +217,7 @@ test('drag a lens with snapping guides, resize it, move the face inside, undo', 
   const log = watch(page);
   await page.goto('/?sample');
   await finished(page);
+  await page.locator('.tune').getByRole('button', { name: 'lenses', exact: true }).click();
   const b = await ws(page, (w) => w.board());
   const box = await page.locator('.ws').boundingBox();
   const c0 = (await ws(page, (w) => w.options().circles))[0];

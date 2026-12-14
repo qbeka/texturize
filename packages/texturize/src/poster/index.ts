@@ -62,7 +62,7 @@ export interface PosterSubject {
 
 export const POSTER_DEFAULTS: PosterOptions = {
   seed: 7,
-  title: 'i love texture',
+  title: '',
   headline: 'Even the sun envies the way she burns',
   body: 'There is something about her, a quiet kind of fire, a warmth that draws you in and a light that never asks to be seen',
   word: 'Sunburn',
@@ -464,7 +464,7 @@ export class Poster {
     }
 
     // the title card sits on top until the lace is masked
-    if (S <= 3) this.drawTitle(g, L, u);
+    if (S <= 3 && this.options.title) this.drawTitle(g, L, u);
 
     // 7: the word on its guide, twice light and once bold
     if (on.words && p(7) > 0) this.drawWords(g, L, u, p(7));
